@@ -306,7 +306,7 @@ namespace xbd.ModbusPro
             }
 
             /// <summary>
-        /// 写一个线圈的通断，结果写进日志列表。
+        /// 写线圈的通断：写入值里有 1 个值就写 1 个线圈，有多个值就一次写多个线圈，结果写进日志列表
         /// 例：从站地址 1、起始地址 0、写入值 1，调用 WriteBool(storeArea, 1, 0, "1")，把从站的 0 号线圈写成通：
         ///   发 01 05 00 00 FF 00 8C 3A
         ///      01     从站地址：1 号从站
@@ -317,18 +317,33 @@ namespace xbd.ModbusPro
         ///   收 01 05 00 00 FF 00 8C 3A（从站把这 8 个字节原样发回来，表示写好了）
         ///   日志写“写入成功”
         /// 写入值填 0，发的是 01 05 00 00 00 00 CD CA，从站的 0 号线圈写成断。
+        /// 写入值填 "1 0 1 1"，调用 WriteBool(storeArea, 1, 0, "1 0 1 1")，把从站的 0~3 号 4 个线圈写成通、断、通、通：
+        ///   发 01 0F 00 00 00 04 01 0D FF 53
+        ///      01     从站地址：1 号从站
+        ///      0F     功能码：写多个输出线圈
+        ///      00 00  从 0 号线圈开始写（00 是高字节，后面那个 00 是低字节）
+        ///      00 04  要写的线圈个数：4 个
+        ///      01     后面跟着 1 个字节的写入数据
+        ///      0D     写入数据：4 个线圈装在这 1 个字节里，0D 是二进制的 0000 1101，从右往左数 4 位是 1、0、1、1，对应 0~3 号线圈
+        ///      FF 53  校验码
+        ///   收 01 0F 00 00 00 04 54 08（从站把前 6 个字节原样发回来，再加上自己的校验码，表示写好了）
+        ///   日志写“写入成功”
+        /// 写入值填 "1 0 1"，起始地址填 2，发的是 01 0F 00 02 00 03 01 05 36 94，把从站的 2~4 号 3 个线圈写成通、断、通。
+        /// 3 个线圈也占 1 个字节，这个字节的高 5 位没有用到，补 0
+        /// 写入值不填时按 1 个 0 处理，把从站 start 号线圈写成断
         /// </summary>
+        /// <param name="storeArea">存储区，只支持“输出线圈0x”，选别的会在日志里写“写入失败：该存储区暂时不支持写入”</param>
         /// <param name="storeArea">存储区，只支持“输出线圈0x”，选别的会在日志里写“暂不支持该存储区”</param>
         /// <param name="slaveId">从站地址，发出去的报文的第 1 个字节，例子里是 01</param>
         /// <param name="start">要写的线圈的线圈号，报文的第 2、3 个字节，例子里是 00 00</param>
-        /// <param name="writeValue">“写入值”文本框里的文字，只能填 1 或 0：1 是通，0 是断</param>
+        /// <param name="writeValue">“写入值”文本框里的文字，1 是通，0 是断；多个值用空格隔开，如 "1 0 1 1" 是连着写 4 个线圈</param>
         private void WriteBool(StoreArea storeArea, byte slaveId, ushort start, string writeValue)
         {
             // 把 writeValue 里的文字变成 bool 数组：文字 "1" 变成只有一项的数组 [true]，文字 "0" 变成 [false]
             // 文字里有空格时按空格分开，"1 0" 变成两项的数组 [true, false]
             bool[] values = BitLib.GetBitArrayFromBitArrayString(writeValue);
             // 先给 wResult 一个失败结果，下面没走到任何写方法时，日志就写这一句的原因
-            //（存储区选了“输入线圈1x”“输入寄存器3x”“保持型寄存器4x”时会走到这里，这三个分支 4.5 课还是空的）
+            //（存储区选了“输入线圈1x”“输入寄存器3x”“保持型寄存器4x”时会走到这里，这三个分支现在还是空的）
             wResult = OperateResult.CreateFailResult("该存储区暂时不支持写入");
             switch (storeArea)//按“存储区”下拉框里选的存储区，决定调哪个写方法
             {
@@ -344,9 +359,9 @@ namespace xbd.ModbusPro
                     //多个线圈写入
                     else
                     {
-                        // ⚠️ 一次写多个线圈是 4.6 课的内容，视频里这个 else 现在是空的。
-                        // 空着时 wResult 没有值，下面 wResult.IsSuccess 会报错，所以先临时做一个失败的结果
-                        wResult = OperateResult.CreateFailResult("暂时不支持写入多个线圈");
+                        // values 是数组里所有的通断值，例子里是 [true, false, true, true]
+                        // WriteMultipleCoils 发 01 0F 00 00 00 04 01 0D FF 53，等从站把前 6 个字节发回来，结果存进 wResult
+                        wResult = this.modbus.WriteMultipleCoils(start, values, slaveId);
                     }
                     break;
                 case StoreArea.输入线圈1x:
