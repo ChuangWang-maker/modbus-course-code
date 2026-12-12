@@ -9,7 +9,7 @@
 | **xbd.ModbusPro** | 主程序（WinForms 界面） | FrmModbusRTU（4.1 界面、4.2 串口打开关闭、4.3 读线圈、4.4 读寄存器（Short）、4.5 写单个线圈、4.6 写多个线圈、4.7 写单个寄存器（Short）、4.8 写多个寄存器（Short/UShort/Int/UInt/Float）、4.9 写寄存器位（Bool + 保持型寄存器）已写好） |
 | **xbd.ModbusLib** | 通信类库（学的东西都在这） | 3.3 起分了 4 个文件夹：`Base\SerialBase.cs`（Open/Close/SendAndReceive）、`Helper\SimpleHybirdLock.cs`（收发锁）、`Interface\IModbusRW.cs`（8 个读写方法的接口）、`Library\ModbusRTU.cs`（实现类：8 个接口方法全部填好——4 个读 + 4 个写；另加一个接口里没有的 `WriteRegisterBit`。没有占位桩了） |
 | **xbd.DataConvertLib** | 老师提供的现成数据转换库 | `OperateResult` 等 17 个类 |
-| **xbd.MultiSlavePro** | 第 5 章一主多从的新程序（第 4 章的测试软件继续留着） | FrmMain（5.6 一主多从 UI 界面：从站1 IO采集卡 5 个红灯、从站2 温湿度、从站3 200smart PLC 进出口压力/温度显示框。这一课只有界面，还没有任何代码） |
+| **xbd.MultiSlavePro** | 第 5 章一主多从的新程序（第 4 章的测试软件继续留着） | FrmMain（5.6 界面：三台从站各一栏；5.7 轮询读取：打开窗体自动连串口，后台线程按 1→2→10 号从站挨个读，灯和数值实时刷新） |
 
 依赖方向：ModbusPro →（以后）→ ModbusLib → DataConvertLib（项目引用已配好）。
 
@@ -113,6 +113,11 @@
 - ✅ 5.6 Modbus一主多从UI界面（新建**第 4 个项目 `xbd.MultiSlavePro`**，加进同一个解决方案；视频里老师是单独建的，放同一仓库方便一起看）：窗体 `Form1` 改名 `FrmMain`，标题"Modbus——一主多从监控界面"，`FixedToolWindow`、启动居中、字体微软雅黑。三个分组框：从站1 IO采集卡（5 个红色指示灯）、从站2 温湿度变送器（湿度值/温度值，数值框 `0.0` 带边框 + 单位 %/℃）、从站3 200smart PLC（进口压力/出口压力 bar、进口温度1/进口温度2 ℃）。这一课只有界面，还没有任何逻辑代码。
   - 视频里目标框架选的 4.6，工程里照旧例用 **4.8**（这台电脑没有 4.6 目标包）。
   - 界面布局（控件位置/大小）照视频大概摆的，数值没逐像素对；控件名沿用视频里的默认名（label1~label23、groupBox1~3），后面 5.7 写轮询代码时以代码里实际用到的名字为准。
+- ✅ 5.7 C#实现多从站轮询读取（`xbd.MultiSlavePro` 第一段业务代码）：窗体一打开 `modbus.Open` 连串口，成功就 `Task.Run` 开后台线程跑 `ReadData()`——while 循环里按 1 号（`ReadCoils(0,5,1)`）→ 2 号（`ReadHoldingRegisters(0,2,2)`）→ 10 号（`ReadHoldingRegisters(2,8,10)`）挨个发请求，结果用 `this.Invoke` 填界面：5 盏灯按 Tag 路号涂绿/红、湿度温度取 short ×0.1、PLC 四个浮点从 Content 第 0/4/8/12 字节取 `ToString("f2")`。
+  - 控件名 5.7 按视频改了：groupBox1~3 → `gb_Slave1~3`；label7→`lbl_Humidity`、label10→`lbl_Temp`、label13→`lbl_PreIn`、label16→`lbl_PreOut`、label19→`lbl_TempIn1`、label22→`lbl_TempIn2`；5 盏红灯加了 Tag `"0"~"4"`；窗体标题按视频运行画面改成"Modbus——一主多从项目案例"。
+  - csproj 加了 xbd.ModbusLib、xbd.DataConvertLib 两个 ProjectReference（老师视频里加的引用）。
+  - **与视频两处不同**：①串口名写成 `"COM30"`（老师电脑是 COM3，这台机器虚拟串口对是 COM30↔COM31，代码处有 ⚠️ 注释）；②补了 `cts = new CancellationTokenSource();`——视频没拍到这行，没有它 cts 是 null、循环一跑就崩，代码处有 ⚠️ 注释。
+  - 实测：COM31 用 Python 临时模拟三台从站（1 号回 5 个线圈、2 号回湿度 340/温度 259、10 号回 4 个浮点），COM30 上程序轮询，从站侧日志每轮打出 `addr=1 → addr=2 → addr=10` 全部应答成功，连跑多轮无报错；测完从站脚本和程序都已关闭。
 
 ## 与视频的五处不同（故意改的，代码逻辑没变）
 

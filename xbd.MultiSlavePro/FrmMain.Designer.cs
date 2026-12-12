@@ -28,52 +28,52 @@ namespace xbd.MultiSlavePro
         /// </summary>
         private void InitializeComponent()
         {
-            this.groupBox1 = new System.Windows.Forms.GroupBox();
+            this.gb_Slave1 = new System.Windows.Forms.GroupBox();
             this.label5 = new System.Windows.Forms.Label();
             this.label4 = new System.Windows.Forms.Label();
             this.label3 = new System.Windows.Forms.Label();
             this.label2 = new System.Windows.Forms.Label();
             this.label1 = new System.Windows.Forms.Label();
-            this.groupBox2 = new System.Windows.Forms.GroupBox();
+            this.gb_Slave2 = new System.Windows.Forms.GroupBox();
             this.label6 = new System.Windows.Forms.Label();
-            this.label7 = new System.Windows.Forms.Label();
+            this.lbl_Humidity = new System.Windows.Forms.Label();
             this.label8 = new System.Windows.Forms.Label();
             this.label9 = new System.Windows.Forms.Label();
-            this.label10 = new System.Windows.Forms.Label();
+            this.lbl_Temp = new System.Windows.Forms.Label();
             this.label11 = new System.Windows.Forms.Label();
-            this.groupBox3 = new System.Windows.Forms.GroupBox();
+            this.gb_Slave3 = new System.Windows.Forms.GroupBox();
             this.label12 = new System.Windows.Forms.Label();
-            this.label13 = new System.Windows.Forms.Label();
+            this.lbl_PreIn = new System.Windows.Forms.Label();
             this.label14 = new System.Windows.Forms.Label();
             this.label15 = new System.Windows.Forms.Label();
-            this.label16 = new System.Windows.Forms.Label();
+            this.lbl_PreOut = new System.Windows.Forms.Label();
             this.label17 = new System.Windows.Forms.Label();
             this.label18 = new System.Windows.Forms.Label();
-            this.label19 = new System.Windows.Forms.Label();
+            this.lbl_TempIn1 = new System.Windows.Forms.Label();
             this.label20 = new System.Windows.Forms.Label();
             this.label21 = new System.Windows.Forms.Label();
-            this.label22 = new System.Windows.Forms.Label();
+            this.lbl_TempIn2 = new System.Windows.Forms.Label();
             this.label23 = new System.Windows.Forms.Label();
-            this.groupBox1.SuspendLayout();
-            this.groupBox2.SuspendLayout();
-            this.groupBox3.SuspendLayout();
+            this.gb_Slave1.SuspendLayout();
+            this.gb_Slave2.SuspendLayout();
+            this.gb_Slave3.SuspendLayout();
             this.SuspendLayout();
             //
-            // groupBox1：从站1 IO采集卡
+            // gb_Slave1：从站1 IO采集卡
             //
-            this.groupBox1.Controls.Add(this.label5);
-            this.groupBox1.Controls.Add(this.label4);
-            this.groupBox1.Controls.Add(this.label3);
-            this.groupBox1.Controls.Add(this.label2);
-            this.groupBox1.Controls.Add(this.label1);
-            this.groupBox1.Location = new System.Drawing.Point(12, 10);
-            this.groupBox1.Name = "groupBox1";
-            this.groupBox1.Size = new System.Drawing.Size(500, 65);
-            this.groupBox1.TabIndex = 0;
-            this.groupBox1.TabStop = false;
-            this.groupBox1.Text = "从站1：IO采集卡";
+            this.gb_Slave1.Controls.Add(this.label5);
+            this.gb_Slave1.Controls.Add(this.label4);
+            this.gb_Slave1.Controls.Add(this.label3);
+            this.gb_Slave1.Controls.Add(this.label2);
+            this.gb_Slave1.Controls.Add(this.label1);
+            this.gb_Slave1.Location = new System.Drawing.Point(12, 10);
+            this.gb_Slave1.Name = "gb_Slave1";
+            this.gb_Slave1.Size = new System.Drawing.Size(500, 65);
+            this.gb_Slave1.TabIndex = 0;
+            this.gb_Slave1.TabStop = false;
+            this.gb_Slave1.Text = "从站1：IO采集卡";
             //
-            // label1~label5：5 个 IO 通道指示灯
+            // label1~label5：5 个 IO 通道指示灯，Tag 记着自己是第几路（0~4），轮询代码按 Tag 找结果里的第几个值
             //
             this.label1.BackColor = System.Drawing.Color.Red;
             this.label1.BorderStyle = System.Windows.Forms.BorderStyle.FixedSingle;
@@ -81,45 +81,50 @@ namespace xbd.MultiSlavePro
             this.label1.Name = "label1";
             this.label1.Size = new System.Drawing.Size(47, 33);
             this.label1.TabIndex = 0;
+            this.label1.Tag = "0";
             this.label2.BackColor = System.Drawing.Color.Red;
             this.label2.BorderStyle = System.Windows.Forms.BorderStyle.FixedSingle;
             this.label2.Location = new System.Drawing.Point(110, 28);
             this.label2.Name = "label2";
             this.label2.Size = new System.Drawing.Size(47, 33);
             this.label2.TabIndex = 1;
+            this.label2.Tag = "1";
             this.label3.BackColor = System.Drawing.Color.Red;
             this.label3.BorderStyle = System.Windows.Forms.BorderStyle.FixedSingle;
             this.label3.Location = new System.Drawing.Point(180, 28);
             this.label3.Name = "label3";
             this.label3.Size = new System.Drawing.Size(47, 33);
             this.label3.TabIndex = 2;
+            this.label3.Tag = "2";
             this.label4.BackColor = System.Drawing.Color.Red;
             this.label4.BorderStyle = System.Windows.Forms.BorderStyle.FixedSingle;
             this.label4.Location = new System.Drawing.Point(250, 28);
             this.label4.Name = "label4";
             this.label4.Size = new System.Drawing.Size(47, 33);
             this.label4.TabIndex = 3;
+            this.label4.Tag = "3";
             this.label5.BackColor = System.Drawing.Color.Red;
             this.label5.BorderStyle = System.Windows.Forms.BorderStyle.FixedSingle;
             this.label5.Location = new System.Drawing.Point(320, 28);
             this.label5.Name = "label5";
             this.label5.Size = new System.Drawing.Size(47, 33);
             this.label5.TabIndex = 4;
+            this.label5.Tag = "4";
             //
-            // groupBox2：从站2 温湿度变送器
+            // gb_Slave2：从站2 温湿度变送器
             //
-            this.groupBox2.Controls.Add(this.label11);
-            this.groupBox2.Controls.Add(this.label10);
-            this.groupBox2.Controls.Add(this.label9);
-            this.groupBox2.Controls.Add(this.label8);
-            this.groupBox2.Controls.Add(this.label7);
-            this.groupBox2.Controls.Add(this.label6);
-            this.groupBox2.Location = new System.Drawing.Point(12, 82);
-            this.groupBox2.Name = "groupBox2";
-            this.groupBox2.Size = new System.Drawing.Size(500, 65);
-            this.groupBox2.TabIndex = 1;
-            this.groupBox2.TabStop = false;
-            this.groupBox2.Text = "从站2：温湿度变送器";
+            this.gb_Slave2.Controls.Add(this.label11);
+            this.gb_Slave2.Controls.Add(this.lbl_Temp);
+            this.gb_Slave2.Controls.Add(this.label9);
+            this.gb_Slave2.Controls.Add(this.label8);
+            this.gb_Slave2.Controls.Add(this.lbl_Humidity);
+            this.gb_Slave2.Controls.Add(this.label6);
+            this.gb_Slave2.Location = new System.Drawing.Point(12, 82);
+            this.gb_Slave2.Name = "gb_Slave2";
+            this.gb_Slave2.Size = new System.Drawing.Size(500, 65);
+            this.gb_Slave2.TabIndex = 1;
+            this.gb_Slave2.TabStop = false;
+            this.gb_Slave2.Text = "从站2：温湿度变送器";
             //
             // label6：湿度值文字
             //
@@ -129,15 +134,15 @@ namespace xbd.MultiSlavePro
             this.label6.TabIndex = 0;
             this.label6.Text = "湿度值：";
             //
-            // label7：湿度值数值框
+            // lbl_Humidity：湿度值数值框
             //
-            this.label7.BorderStyle = System.Windows.Forms.BorderStyle.FixedSingle;
-            this.label7.Location = new System.Drawing.Point(85, 26);
-            this.label7.Name = "label7";
-            this.label7.Size = new System.Drawing.Size(50, 24);
-            this.label7.TabIndex = 1;
-            this.label7.Text = "0.0";
-            this.label7.TextAlign = System.Drawing.ContentAlignment.MiddleCenter;
+            this.lbl_Humidity.BorderStyle = System.Windows.Forms.BorderStyle.FixedSingle;
+            this.lbl_Humidity.Location = new System.Drawing.Point(85, 26);
+            this.lbl_Humidity.Name = "lbl_Humidity";
+            this.lbl_Humidity.Size = new System.Drawing.Size(50, 24);
+            this.lbl_Humidity.TabIndex = 1;
+            this.lbl_Humidity.Text = "0.0";
+            this.lbl_Humidity.TextAlign = System.Drawing.ContentAlignment.MiddleCenter;
             //
             // label8：湿度单位 %
             //
@@ -155,15 +160,15 @@ namespace xbd.MultiSlavePro
             this.label9.TabIndex = 3;
             this.label9.Text = "温度值：";
             //
-            // label10：温度值数值框
+            // lbl_Temp：温度值数值框
             //
-            this.label10.BorderStyle = System.Windows.Forms.BorderStyle.FixedSingle;
-            this.label10.Location = new System.Drawing.Point(265, 26);
-            this.label10.Name = "label10";
-            this.label10.Size = new System.Drawing.Size(50, 24);
-            this.label10.TabIndex = 4;
-            this.label10.Text = "0.0";
-            this.label10.TextAlign = System.Drawing.ContentAlignment.MiddleCenter;
+            this.lbl_Temp.BorderStyle = System.Windows.Forms.BorderStyle.FixedSingle;
+            this.lbl_Temp.Location = new System.Drawing.Point(265, 26);
+            this.lbl_Temp.Name = "lbl_Temp";
+            this.lbl_Temp.Size = new System.Drawing.Size(50, 24);
+            this.lbl_Temp.TabIndex = 4;
+            this.lbl_Temp.Text = "0.0";
+            this.lbl_Temp.TextAlign = System.Drawing.ContentAlignment.MiddleCenter;
             //
             // label11：温度单位 ℃
             //
@@ -173,26 +178,26 @@ namespace xbd.MultiSlavePro
             this.label11.TabIndex = 5;
             this.label11.Text = "℃";
             //
-            // groupBox3：从站3 200smart PLC
+            // gb_Slave3：从站3 200smart PLC
             //
-            this.groupBox3.Controls.Add(this.label23);
-            this.groupBox3.Controls.Add(this.label22);
-            this.groupBox3.Controls.Add(this.label21);
-            this.groupBox3.Controls.Add(this.label20);
-            this.groupBox3.Controls.Add(this.label19);
-            this.groupBox3.Controls.Add(this.label18);
-            this.groupBox3.Controls.Add(this.label17);
-            this.groupBox3.Controls.Add(this.label16);
-            this.groupBox3.Controls.Add(this.label15);
-            this.groupBox3.Controls.Add(this.label14);
-            this.groupBox3.Controls.Add(this.label13);
-            this.groupBox3.Controls.Add(this.label12);
-            this.groupBox3.Location = new System.Drawing.Point(12, 154);
-            this.groupBox3.Name = "groupBox3";
-            this.groupBox3.Size = new System.Drawing.Size(500, 100);
-            this.groupBox3.TabIndex = 2;
-            this.groupBox3.TabStop = false;
-            this.groupBox3.Text = "从站3：200smart PLC";
+            this.gb_Slave3.Controls.Add(this.label23);
+            this.gb_Slave3.Controls.Add(this.lbl_TempIn2);
+            this.gb_Slave3.Controls.Add(this.label21);
+            this.gb_Slave3.Controls.Add(this.label20);
+            this.gb_Slave3.Controls.Add(this.lbl_TempIn1);
+            this.gb_Slave3.Controls.Add(this.label18);
+            this.gb_Slave3.Controls.Add(this.label17);
+            this.gb_Slave3.Controls.Add(this.lbl_PreOut);
+            this.gb_Slave3.Controls.Add(this.label15);
+            this.gb_Slave3.Controls.Add(this.label14);
+            this.gb_Slave3.Controls.Add(this.lbl_PreIn);
+            this.gb_Slave3.Controls.Add(this.label12);
+            this.gb_Slave3.Location = new System.Drawing.Point(12, 154);
+            this.gb_Slave3.Name = "gb_Slave3";
+            this.gb_Slave3.Size = new System.Drawing.Size(500, 100);
+            this.gb_Slave3.TabIndex = 2;
+            this.gb_Slave3.TabStop = false;
+            this.gb_Slave3.Text = "从站3：200smart PLC";
             //
             // label12：进口压力文字
             //
@@ -202,15 +207,15 @@ namespace xbd.MultiSlavePro
             this.label12.TabIndex = 0;
             this.label12.Text = "进口压力：";
             //
-            // label13：进口压力数值框
+            // lbl_PreIn：进口压力数值框
             //
-            this.label13.BorderStyle = System.Windows.Forms.BorderStyle.FixedSingle;
-            this.label13.Location = new System.Drawing.Point(95, 24);
-            this.label13.Name = "label13";
-            this.label13.Size = new System.Drawing.Size(50, 24);
-            this.label13.TabIndex = 1;
-            this.label13.Text = "0.0";
-            this.label13.TextAlign = System.Drawing.ContentAlignment.MiddleCenter;
+            this.lbl_PreIn.BorderStyle = System.Windows.Forms.BorderStyle.FixedSingle;
+            this.lbl_PreIn.Location = new System.Drawing.Point(95, 24);
+            this.lbl_PreIn.Name = "lbl_PreIn";
+            this.lbl_PreIn.Size = new System.Drawing.Size(50, 24);
+            this.lbl_PreIn.TabIndex = 1;
+            this.lbl_PreIn.Text = "0.0";
+            this.lbl_PreIn.TextAlign = System.Drawing.ContentAlignment.MiddleCenter;
             //
             // label14：进口压力单位 bar
             //
@@ -228,15 +233,15 @@ namespace xbd.MultiSlavePro
             this.label15.TabIndex = 3;
             this.label15.Text = "出口压力：";
             //
-            // label16：出口压力数值框
+            // lbl_PreOut：出口压力数值框
             //
-            this.label16.BorderStyle = System.Windows.Forms.BorderStyle.FixedSingle;
-            this.label16.Location = new System.Drawing.Point(295, 24);
-            this.label16.Name = "label16";
-            this.label16.Size = new System.Drawing.Size(50, 24);
-            this.label16.TabIndex = 4;
-            this.label16.Text = "0.0";
-            this.label16.TextAlign = System.Drawing.ContentAlignment.MiddleCenter;
+            this.lbl_PreOut.BorderStyle = System.Windows.Forms.BorderStyle.FixedSingle;
+            this.lbl_PreOut.Location = new System.Drawing.Point(295, 24);
+            this.lbl_PreOut.Name = "lbl_PreOut";
+            this.lbl_PreOut.Size = new System.Drawing.Size(50, 24);
+            this.lbl_PreOut.TabIndex = 4;
+            this.lbl_PreOut.Text = "0.0";
+            this.lbl_PreOut.TextAlign = System.Drawing.ContentAlignment.MiddleCenter;
             //
             // label17：出口压力单位 bar
             //
@@ -254,15 +259,15 @@ namespace xbd.MultiSlavePro
             this.label18.TabIndex = 6;
             this.label18.Text = "进口温度1：";
             //
-            // label19：进口温度1数值框
+            // lbl_TempIn1：进口温度1数值框
             //
-            this.label19.BorderStyle = System.Windows.Forms.BorderStyle.FixedSingle;
-            this.label19.Location = new System.Drawing.Point(95, 61);
-            this.label19.Name = "label19";
-            this.label19.Size = new System.Drawing.Size(50, 24);
-            this.label19.TabIndex = 7;
-            this.label19.Text = "0.0";
-            this.label19.TextAlign = System.Drawing.ContentAlignment.MiddleCenter;
+            this.lbl_TempIn1.BorderStyle = System.Windows.Forms.BorderStyle.FixedSingle;
+            this.lbl_TempIn1.Location = new System.Drawing.Point(95, 61);
+            this.lbl_TempIn1.Name = "lbl_TempIn1";
+            this.lbl_TempIn1.Size = new System.Drawing.Size(50, 24);
+            this.lbl_TempIn1.TabIndex = 7;
+            this.lbl_TempIn1.Text = "0.0";
+            this.lbl_TempIn1.TextAlign = System.Drawing.ContentAlignment.MiddleCenter;
             //
             // label20：进口温度1单位 ℃
             //
@@ -280,15 +285,15 @@ namespace xbd.MultiSlavePro
             this.label21.TabIndex = 9;
             this.label21.Text = "进口温度2：";
             //
-            // label22：进口温度2数值框
+            // lbl_TempIn2：进口温度2数值框
             //
-            this.label22.BorderStyle = System.Windows.Forms.BorderStyle.FixedSingle;
-            this.label22.Location = new System.Drawing.Point(295, 61);
-            this.label22.Name = "label22";
-            this.label22.Size = new System.Drawing.Size(50, 24);
-            this.label22.TabIndex = 10;
-            this.label22.Text = "0.0";
-            this.label22.TextAlign = System.Drawing.ContentAlignment.MiddleCenter;
+            this.lbl_TempIn2.BorderStyle = System.Windows.Forms.BorderStyle.FixedSingle;
+            this.lbl_TempIn2.Location = new System.Drawing.Point(295, 61);
+            this.lbl_TempIn2.Name = "lbl_TempIn2";
+            this.lbl_TempIn2.Size = new System.Drawing.Size(50, 24);
+            this.lbl_TempIn2.TabIndex = 10;
+            this.lbl_TempIn2.Text = "0.0";
+            this.lbl_TempIn2.TextAlign = System.Drawing.ContentAlignment.MiddleCenter;
             //
             // label23：进口温度2单位 ℃
             //
@@ -307,43 +312,43 @@ namespace xbd.MultiSlavePro
             this.MaximizeBox = false;
             this.Name = "FrmMain";
             this.StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen;
-            this.Text = "Modbus——一主多从监控界面";
-            this.groupBox1.ResumeLayout(false);
-            this.groupBox1.PerformLayout();
-            this.groupBox2.ResumeLayout(false);
-            this.groupBox2.PerformLayout();
-            this.groupBox3.ResumeLayout(false);
-            this.groupBox3.PerformLayout();
+            this.Text = "Modbus——一主多从项目案例";
+            this.gb_Slave1.ResumeLayout(false);
+            this.gb_Slave1.PerformLayout();
+            this.gb_Slave2.ResumeLayout(false);
+            this.gb_Slave2.PerformLayout();
+            this.gb_Slave3.ResumeLayout(false);
+            this.gb_Slave3.PerformLayout();
             this.ResumeLayout(false);
         }
 
         #endregion
 
-        private System.Windows.Forms.GroupBox groupBox1;
+        private System.Windows.Forms.GroupBox gb_Slave1;
         private System.Windows.Forms.Label label1;
         private System.Windows.Forms.Label label2;
         private System.Windows.Forms.Label label3;
         private System.Windows.Forms.Label label4;
         private System.Windows.Forms.Label label5;
-        private System.Windows.Forms.GroupBox groupBox2;
+        private System.Windows.Forms.GroupBox gb_Slave2;
         private System.Windows.Forms.Label label6;
-        private System.Windows.Forms.Label label7;
+        private System.Windows.Forms.Label lbl_Humidity;
         private System.Windows.Forms.Label label8;
         private System.Windows.Forms.Label label9;
-        private System.Windows.Forms.Label label10;
+        private System.Windows.Forms.Label lbl_Temp;
         private System.Windows.Forms.Label label11;
-        private System.Windows.Forms.GroupBox groupBox3;
+        private System.Windows.Forms.GroupBox gb_Slave3;
         private System.Windows.Forms.Label label12;
-        private System.Windows.Forms.Label label13;
+        private System.Windows.Forms.Label lbl_PreIn;
         private System.Windows.Forms.Label label14;
         private System.Windows.Forms.Label label15;
-        private System.Windows.Forms.Label label16;
+        private System.Windows.Forms.Label lbl_PreOut;
         private System.Windows.Forms.Label label17;
         private System.Windows.Forms.Label label18;
-        private System.Windows.Forms.Label label19;
+        private System.Windows.Forms.Label lbl_TempIn1;
         private System.Windows.Forms.Label label20;
         private System.Windows.Forms.Label label21;
-        private System.Windows.Forms.Label label22;
+        private System.Windows.Forms.Label lbl_TempIn2;
         private System.Windows.Forms.Label label23;
     }
 }

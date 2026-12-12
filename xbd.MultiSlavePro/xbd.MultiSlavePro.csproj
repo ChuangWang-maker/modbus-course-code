@@ -59,5 +59,15 @@
     </EmbeddedResource>
     <Compile Include="Properties\AssemblyInfo.cs" />
   </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\xbd.ModbusLib\xbd.ModbusLib.csproj">
+      <Project>{8c960c18-ec53-442a-bdcc-942c2c068544}</Project>
+      <Name>xbd.ModbusLib</Name>
+    </ProjectReference>
+    <ProjectReference Include="..\xbd.DataConvertLib\xbd.DataConvertLib.csproj">
+      <Project>{867237ad-51f4-4ca5-ad32-d68844cc9101}</Project>
+      <Name>xbd.DataConvertLib</Name>
+    </ProjectReference>
+  </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
 </Project>
