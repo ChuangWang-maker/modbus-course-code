@@ -352,6 +352,7 @@ namespace xbd.ModbusPro
             this.btn_WriteData.TabIndex = 13;
             this.btn_WriteData.Text = "写入数据";
             this.btn_WriteData.UseVisualStyleBackColor = true;
+            this.btn_WriteData.Click += new System.EventHandler(this.btn_WriteData_Click);
             // 
             // lst_Info
             // 

@@ -6,7 +6,7 @@
 
 | 项目 | 是什么 | 现在有什么 |
 |------|--------|-----------|
-| **xbd.ModbusPro** | 主程序（WinForms 界面） | FrmModbusRTU（4.1 界面、4.2 串口打开关闭、4.3 读线圈、4.4 读寄存器（Short）已写好） |
+| **xbd.ModbusPro** | 主程序（WinForms 界面） | FrmModbusRTU（4.1 界面、4.2 串口打开关闭、4.3 读线圈、4.4 读寄存器（Short）、4.5 写单个线圈已写好） |
 | **xbd.ModbusLib** | 通信类库（学的东西都在这） | 3.3 起分了 4 个文件夹：`Base\SerialBase.cs`（Open/Close/SendAndReceive）、`Helper\SimpleHybirdLock.cs`（收发锁）、`Interface\IModbusRW.cs`（8 个读写方法的接口）、`Library\ModbusRTU.cs`（实现类：8 个接口方法全部填好——4 个读 + 4 个写；另加一个接口里没有的 `WriteRegisterBit`。没有占位桩了） |
 | **xbd.DataConvertLib** | 老师提供的现成数据转换库 | `OperateResult` 等 17 个类 |
 
@@ -42,6 +42,13 @@
 > ⚠️ 4.4 改了一个 4.2 起的名字：存储区第 4 项原来是“输出寄存器4x”，视频里老师用的是“**保持型寄存器4x**”，已改成和视频一致（`StoreArea` 枚举和两处注释）。
 > ⚠️ 4.4 `ReadShort` 的 `default` 里老师只做了失败结果、没有单独写日志，所以选线圈时日志只有一行“读取失败：暂时不支持该存储区”。这和 4.3 的 `ReadBool`（出两行）不一样，是视频里的差别，照视频写的。
 > ⚠️ 4.4 视频后半段（约 4 分半起）是在装虚拟串口软件 VSPD、用 Modbus Slave 模拟从站来测试，这部分不涉及代码。视频最后十几秒老师开始写 `ReadInt`，那是下一课的内容，没有写进工程。
+- ✅ 4.5 写入单输出线圈方法测试（`FrmModbusRTU.cs` 新增 `wResult` 字段和两个方法：`btn_WriteData_Click`（点“写入数据”时执行，还是先过 `CommonVerify()` 那 4 项检查，再取“写入值”文本框的文字）、`WriteBool()`（“数据类型”选 Bool 时调它，只管“输出线圈0x”：写入值只有 1 个值时调 `WriteSingleCoil`（05），写入值是 1 写通、0 写断；成功日志写“写入成功”）。`FrmModbusRTU.Designer.cs` 加了一行，把“写入数据”按钮接到 `btn_WriteData_Click`）
+> ⚠️ 4.5 视频里 `WriteBool` 的另外 3 个存储区分支是空的，而且方法里第一次给 `wResult` 赋值只有“输出线圈0x”那一个分支。照抄的话，存储区选别的再点写入，`wResult` 里留着的是**上一次**写入的结果，日志会写一条和这次无关的提示。我在 `switch` 前加了一行 `wResult = OperateResult.CreateFailResult("该存储区暂时不支持写入");`，这种情况日志写“写入失败：该存储区暂时不支持写入”。后面几课把那几个分支填上后，这一行就够不着了。
+> ⚠️ 4.5 视频里“单个线圈写入”的 `else`（写入值不止 1 个值时）也是空的，老师写了注释“多个线圈写入”，代码留到下一课。空着时 `wResult` 同样留着上一次的结果，我临时加了一行 `wResult = OperateResult.CreateFailResult("暂时不支持写入多个线圈");`，4.6 课会换成老师的代码。
+> ⚠️ 4.5 `switch (dataType)` 里除了 Bool 以外的 11 个 `case` 还是空的，视频里就是这样，后面几课再填。
+> ⚠️ 4.5 按钮在工程里叫 `btn_WriteData`、写入值文本框叫 `txt_Write`（4.1 时起的名），视频里是 `btn_Write` 和 `TXT_Write`，方法名我写成 `btn_WriteData_Click`，只差名字。
+> ⚠️ 4.5 实测（不连串口）：写入值 `1`→`[true]`、`0`→`[false]`、`1 0`→`[true, false]`，`true` 也算通，`abc`、`2`、空都当成断；注释里的两条报文校验码核对过：`01 05 00 00 FF 00` 后面是 `8C 3A`，`01 05 00 00 00 00` 后面是 `CD CA`。**真实串口收发**（程序用 COM30，你的 Modbus Slave 用 COM31 当从站）：2 号线圈写 1 后读回“True True True”，写 0 后读回“True True False”，再写 1 读回“True True True”；存储区选“保持型寄存器4x”日志写“写入失败：该存储区暂时不支持写入”，写入值填 `1 0` 写“写入失败：暂时不支持写入多个线圈”，从站地址填 5（没有这个从站）写“写入失败：请求超时”。测试时把你 Slave 里 2 号线圈写成了 1，没改回去。
+> ⚠️ 4.5 串口没打开时点写入，日志写“写入失败：未将对象引用设置到对象的实例”，这是类库在串口没开时返回的话，读数据也一样，不是本次新写的代码造成的；正常使用时 `CommonVerify()` 会先拦住。
 > ⚠️ 4.4 实测只做了不连串口的部分：选线圈时出一行提示、Bool 分支没被改坏、`00 01 FF FE` 按 ABCD 拼成 `1 -2`。真实读寄存器没测。
 
 ## 与视频的四处不同（故意改的，代码逻辑没变）

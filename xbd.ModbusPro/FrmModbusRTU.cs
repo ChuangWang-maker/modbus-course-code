@@ -30,6 +30,7 @@ namespace xbd.ModbusPro
         private DataFormat dataFormat;//大小端，即“大小端”下拉框里选的那一项
         private OperateResult<bool[]> rcResult;//读线圈的结果：IsSuccess 是成没成，Content 是读到的每个线圈的通断，Message 是失败原因
         private OperateResult<byte[]> rrResult;//读寄存器的结果：IsSuccess 是成没成，Content 是读到的字节（一个寄存器占 2 个字节），Message 是失败原因
+        private OperateResult wResult;//写入的结果：IsSuccess 是成没成，Message 是失败原因。写成功时从站不返回数据，所以它没有 Content
         private ModbusRTU modbus = new ModbusRTU();//串口通信对象
         private bool isConnected = false;//串口是否已打开
 
@@ -149,6 +150,48 @@ namespace xbd.ModbusPro
 
         }
 
+        // 点“写入数据”按钮时执行
+        private void btn_WriteData_Click(object sender, EventArgs e)
+        {
+            // CommonVerify() 检查界面上的参数，4 项都合格返回 true，有一项不合格就往日志里写一条提示并返回 false
+            if (CommonVerify())
+            {
+                // 取“写入值”文本框里的文字，Trim() 去掉前后的空格。例：写入值填的是 1，writeValue 就是 "1"
+                string writeValue = this.txt_Write.Text.Trim();
+                switch (dataType)//按“数据类型”下拉框里选的类型，决定怎么写
+                {
+                    case DataType.Bool://选的是 Bool，写线圈
+                        WriteBool(storeArea, slaveId, start, writeValue);//去写线圈，写的结果由 WriteBool 写进日志列表
+                        break;//跳出 switch
+                    case DataType.Short:
+                        break;
+                    case DataType.UShort:
+                        break;
+                    case DataType.Int:
+                        break;
+                    case DataType.UInt:
+                        break;
+                    case DataType.Float:
+                        break;
+                    case DataType.Double:
+                        break;
+                    case DataType.Long:
+                        break;
+                    case DataType.ULong:
+                        break;
+                    case DataType.String:
+                        break;
+                    case DataType.ByteArray:
+                        break;
+                    case DataType.HexString:
+                        break;
+                    default://选的是上面没列到的类型
+                        AddLog(1, "写入失败：暂不支持该数据类型");//1 用警告图标
+                        break;
+                }
+            }
+        }
+
         // 点“读取数据”按钮时执行
         private void btn_ReadData_Click(object sender, EventArgs e)
         {
@@ -261,6 +304,73 @@ namespace xbd.ModbusPro
                     AddLog(1, "读取失败：" + rrResult.Message);//1 用警告图标
                 }
             }
+
+            /// <summary>
+        /// 写一个线圈的通断，结果写进日志列表。
+        /// 例：从站地址 1、起始地址 0、写入值 1，调用 WriteBool(storeArea, 1, 0, "1")，把从站的 0 号线圈写成通：
+        ///   发 01 05 00 00 FF 00 8C 3A
+        ///      01     从站地址：1 号从站
+        ///      05     功能码：写一个输出线圈
+        ///      00 00  要写的是 0 号线圈（00 是高字节，后面那个 00 是低字节）
+        ///      FF 00  要写成的值：FF 00 是通，00 00 是断
+        ///      8C 3A  校验码
+        ///   收 01 05 00 00 FF 00 8C 3A（从站把这 8 个字节原样发回来，表示写好了）
+        ///   日志写“写入成功”
+        /// 写入值填 0，发的是 01 05 00 00 00 00 CD CA，从站的 0 号线圈写成断。
+        /// </summary>
+        /// <param name="storeArea">存储区，只支持“输出线圈0x”，选别的会在日志里写“暂不支持该存储区”</param>
+        /// <param name="slaveId">从站地址，发出去的报文的第 1 个字节，例子里是 01</param>
+        /// <param name="start">要写的线圈的线圈号，报文的第 2、3 个字节，例子里是 00 00</param>
+        /// <param name="writeValue">“写入值”文本框里的文字，只能填 1 或 0：1 是通，0 是断</param>
+        private void WriteBool(StoreArea storeArea, byte slaveId, ushort start, string writeValue)
+        {
+            // 把 writeValue 里的文字变成 bool 数组：文字 "1" 变成只有一项的数组 [true]，文字 "0" 变成 [false]
+            // 文字里有空格时按空格分开，"1 0" 变成两项的数组 [true, false]
+            bool[] values = BitLib.GetBitArrayFromBitArrayString(writeValue);
+            // 先给 wResult 一个失败结果，下面没走到任何写方法时，日志就写这一句的原因
+            //（存储区选了“输入线圈1x”“输入寄存器3x”“保持型寄存器4x”时会走到这里，这三个分支 4.5 课还是空的）
+            wResult = OperateResult.CreateFailResult("该存储区暂时不支持写入");
+            switch (storeArea)//按“存储区”下拉框里选的存储区，决定调哪个写方法
+            {
+                case StoreArea.输出线圈0x://选的是“输出线圈0x”
+                    //单个线圈写入
+                    // values.Length 是数组的项数，等于 1 说明写入值里只填了 1 个值
+                    if (values.Length == 1)
+                    {
+                        // values[0] 是数组的第 1 项，就是要写成的通断，例子里是 true
+                        // WriteSingleCoil 发 01 05 00 00 FF 00 8C 3A，等从站原样发回来，结果存进 wResult
+                        wResult = this.modbus.WriteSingleCoil(start, values[0], slaveId);
+                    }
+                    //多个线圈写入
+                    else
+                    {
+                        // ⚠️ 一次写多个线圈是 4.6 课的内容，视频里这个 else 现在是空的。
+                        // 空着时 wResult 没有值，下面 wResult.IsSuccess 会报错，所以先临时做一个失败的结果
+                        wResult = OperateResult.CreateFailResult("暂时不支持写入多个线圈");
+                    }
+                    break;
+                case StoreArea.输入线圈1x:
+                    break;
+                case StoreArea.输入寄存器3x:
+                    break;
+                case StoreArea.保持型寄存器4x:
+                    break;
+                default://选的是上面没列到的存储区
+                    // 不发命令，直接做一个失败的结果，失败原因就是引号里这句话
+                    wResult = OperateResult.CreateFailResult("暂不支持该存储区");
+                    break;
+            }
+
+            if (wResult.IsSuccess)//写入成功，从站原样发回了请求
+            {
+                AddLog(0, "写入成功");//0 用信息图标
+            }
+            else//写入没成，wResult.Message 是失败原因
+            {
+                AddLog(1, "写入失败：" + wResult.Message);//1 用警告图标
+            }
+        }
+
 
         /// <summary>
         /// 通用验证方法
