@@ -158,34 +158,52 @@ namespace xbd.ModbusPro
             {
                 // 取“写入值”文本框里的文字，Trim() 去掉前后的空格。例：写入值填的是 1，writeValue 就是 "1"
                 string writeValue = this.txt_Write.Text.Trim();
+                // 写入值没填（填了空格，Trim() 之后文字长度是 0）时不往下走，日志里写一条提示
+                // 不拦的话：写线圈时会把空文字当成 1 个 0 去写，写寄存器时 GetShortArrayFromString 会报错
+                if (writeValue.Length == 0)
+                {
+                    AddLog(1, "写入失败：写入值不能为空");//1 用警告图标
+                    return;//结束这个方法，不执行下面的 switch
+                }
                 switch (dataType)//按“数据类型”下拉框里选的类型，决定怎么写
                 {
                     case DataType.Bool://选的是 Bool，写线圈
                         WriteBool(storeArea, slaveId, start, writeValue);//去写线圈，写的结果由 WriteBool 写进日志列表
                         break;//跳出 switch
-                    case DataType.Short:
+                    case DataType.Short://选的是 Short，写寄存器
+                        WriteShort(storeArea, slaveId, start, writeValue);//去写寄存器，写的结果由 WriteShort 写进日志列表
+                        break;//跳出 switch
+                    case DataType.UShort://这个类型的写入方法还没写，后面几课再填
+                        AddLog(1, "写入失败：暂不支持该数据类型");//1 用警告图标
                         break;
-                    case DataType.UShort:
+                    case DataType.Int://这个类型的写入方法还没写，后面几课再填
+                        AddLog(1, "写入失败：暂不支持该数据类型");//1 用警告图标
                         break;
-                    case DataType.Int:
+                    case DataType.UInt://这个类型的写入方法还没写，后面几课再填
+                        AddLog(1, "写入失败：暂不支持该数据类型");//1 用警告图标
                         break;
-                    case DataType.UInt:
+                    case DataType.Float://这个类型的写入方法还没写，后面几课再填
+                        AddLog(1, "写入失败：暂不支持该数据类型");//1 用警告图标
                         break;
-                    case DataType.Float:
+                    case DataType.Double://这个类型的写入方法还没写，后面几课再填
+                        AddLog(1, "写入失败：暂不支持该数据类型");//1 用警告图标
                         break;
-                    case DataType.Double:
+                    case DataType.Long://这个类型的写入方法还没写，后面几课再填
+                        AddLog(1, "写入失败：暂不支持该数据类型");//1 用警告图标
                         break;
-                    case DataType.Long:
+                    case DataType.ULong://这个类型的写入方法还没写，后面几课再填
+                        AddLog(1, "写入失败：暂不支持该数据类型");//1 用警告图标
                         break;
-                    case DataType.ULong:
+                    case DataType.String://这个类型的写入方法还没写，后面几课再填
+                        AddLog(1, "写入失败：暂不支持该数据类型");//1 用警告图标
                         break;
-                    case DataType.String:
+                    case DataType.ByteArray://这个类型的写入方法还没写，后面几课再填
+                        AddLog(1, "写入失败：暂不支持该数据类型");//1 用警告图标
                         break;
-                    case DataType.ByteArray:
+                    case DataType.HexString://这个类型的写入方法还没写，后面几课再填
+                        AddLog(1, "写入失败：暂不支持该数据类型");//1 用警告图标
                         break;
-                    case DataType.HexString:
-                        break;
-                    default://选的是上面没列到的类型
+                    default://选的是“数据类型”下拉框里没列到的类型（正常点选时走不到这里）
                         AddLog(1, "写入失败：暂不支持该数据类型");//1 用警告图标
                         break;
                 }
@@ -226,7 +244,7 @@ namespace xbd.ModbusPro
                         break;
                     case DataType.HexString:
                         break;
-                    default://选的是上面没列到的类型
+                    default://选的是“数据类型”下拉框里没列到的类型（正常点选时走不到这里）
                         AddLog(1, "读取失败，暂时不支持该类型");//1 用警告图标
                         break;
                 }
@@ -333,7 +351,6 @@ namespace xbd.ModbusPro
         /// 写入值不填时按 1 个 0 处理，把从站 start 号线圈写成断
         /// </summary>
         /// <param name="storeArea">存储区，只支持“输出线圈0x”，选别的会在日志里写“写入失败：该存储区暂时不支持写入”</param>
-        /// <param name="storeArea">存储区，只支持“输出线圈0x”，选别的会在日志里写“暂不支持该存储区”</param>
         /// <param name="slaveId">从站地址，发出去的报文的第 1 个字节，例子里是 01</param>
         /// <param name="start">要写的线圈的线圈号，报文的第 2、3 个字节，例子里是 00 00</param>
         /// <param name="writeValue">“写入值”文本框里的文字，1 是通，0 是断；多个值用空格隔开，如 "1 0 1 1" 是连着写 4 个线圈</param>
@@ -369,6 +386,74 @@ namespace xbd.ModbusPro
                 case StoreArea.输入寄存器3x:
                     break;
                 case StoreArea.保持型寄存器4x:
+                    break;
+                default://选的是上面没列到的存储区
+                    // 不发命令，直接做一个失败的结果，失败原因就是引号里这句话
+                    wResult = OperateResult.CreateFailResult("暂不支持该存储区");
+                    break;
+            }
+
+            if (wResult.IsSuccess)//写入成功，从站原样发回了请求
+            {
+                AddLog(0, "写入成功");//0 用信息图标
+            }
+            else//写入没成，wResult.Message 是失败原因
+            {
+                AddLog(1, "写入失败：" + wResult.Message);//1 用警告图标
+            }
+        }
+
+        /// <summary>
+        /// 写一个寄存器的值，结果写进日志列表
+        /// 例：从站地址 1、起始地址 0、写入值 524，调用 WriteShort(storeArea, 1, 0, "524")，把从站的 0 号寄存器写成 524：
+        ///   发 01 06 00 00 02 0C 88 AF
+        ///      01     从站地址：1 号从站
+        ///      06     功能码：写一个保持型寄存器
+        ///      00 00  要写的是 0 号寄存器（00 是高字节，后面那个 00 是低字节）
+        ///      02 0C  要写成的值：524 写成 2 个字节（02 是高字节，0C 是低字节，02 0C 就是十进制的 524）
+        ///      88 AF  校验码
+        ///   收 01 06 00 00 02 0C 88 AF（从站把这 8 个字节原样发回来，表示写好了）
+        ///   日志写“写入成功”
+        /// 写入值填 -100，发的是 01 06 00 00 FF 9C C8 53，从站的 0 号寄存器写成 -100。
+        /// 写入值填的不是 -32768~32767 里的整数时（如 50000、abc），不发送报文，日志写“写入失败：数据转换失败：……”
+        /// </summary>
+        /// <param name="storeArea">存储区，只支持“保持型寄存器4x”，选别的会在日志里写“写入失败：暂不支持该存储区”</param>
+        /// <param name="slaveId">从站地址，发出去的报文的第 1 个字节，例子里是 01</param>
+        /// <param name="start">要写的寄存器的寄存器号，报文的第 2、3 个字节，例子里是 00 00，即 0 号寄存器</param>
+        /// <param name="writeValue">“写入值”文本框里的文字，是要写成的数，范围是 -32768~32767，如 "524"。只填 1 个数</param>
+        private void WriteShort(StoreArea storeArea, byte slaveId, ushort start, string writeValue)
+        {
+            // values 是 writeValue 里的文字按空格分开后变成的 short 数组：文字 "524" 变成只有一项的数组 [524]，文字 "-100 524" 变成两项的数组 [-100, 524]
+            // 文字不是 -32768~32767 里的整数时（如 50000、abc），类库会报错“数据转换失败：……”
+            short[] values;
+            try
+            {
+                values = ShortLib.GetShortArrayFromString(writeValue);
+            }
+            catch (Exception ex)//类库报的错存在 ex 里，ex.Message 是报错的文字
+            {
+                // 写入值不是 Short 能装的数，不发送报文，把类库报错的原因写进日志列表
+                AddLog(1, "写入失败：" + ex.Message);//1 用警告图标
+                return;//结束这个方法
+            }
+            switch (storeArea)//按“存储区”下拉框里选的存储区，决定调哪个写方法
+            {
+                case StoreArea.保持型寄存器4x://选的是“保持型寄存器4x”
+                    //单个寄存器
+                    // values.Length 是数组的项数，等于 1 说明写入值里只填了 1 个数
+                    if (values.Length == 1)
+                    {
+                        // values[0] 是要写成的数，例子里是 524
+                        // GetByteArrayFromShort 把 524 变成 2 个字节 02 0C，按“大小端”下拉框选的 ABCD 排，高字节 02 在前
+                        // WriteSingleRegister 发 01 06 00 00 02 0C 88 AF，等从站原样发回来，结果存进 wResult
+                        wResult = this.modbus.WriteSingleRegister(start, ByteArrayLib.GetByteArrayFromShort(values[0], this.dataFormat), slaveId);
+                    }
+                    //多个寄存器
+                    else
+                    {
+                        // 先给 wResult 一个失败结果（视频里这个分支是空的，空着时日志写的是上一次写入的结果）
+                        wResult = OperateResult.CreateFailResult("暂时不支持写入多个寄存器");
+                    }
                     break;
                 default://选的是上面没列到的存储区
                     // 不发命令，直接做一个失败的结果，失败原因就是引号里这句话
