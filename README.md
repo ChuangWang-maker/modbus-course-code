@@ -1,0 +1,62 @@
+# xbd.ModbusPro —— 跟课代码工程（信必达付老师 Modbus 课 · 第 3~4 章）
+
+用 Visual Studio 2022 Community 双击 `xbd.ModbusPro.sln` 打开，对着每节笔记看代码。
+
+## 三个项目
+
+| 项目 | 是什么 | 现在有什么 |
+|------|--------|-----------|
+| **xbd.ModbusPro** | 主程序（WinForms 界面） | FrmModbusRTU（4.1 界面、4.2 串口打开关闭、4.3 读取数据里的读线圈已写好） |
+| **xbd.ModbusLib** | 通信类库（学的东西都在这） | 3.3 起分了 4 个文件夹：`Base\SerialBase.cs`（Open/Close/SendAndReceive）、`Helper\SimpleHybirdLock.cs`（收发锁）、`Interface\IModbusRW.cs`（8 个读写方法的接口）、`Library\ModbusRTU.cs`（实现类：8 个接口方法全部填好——4 个读 + 4 个写；另加一个接口里没有的 `WriteRegisterBit`。没有占位桩了） |
+| **xbd.DataConvertLib** | 老师提供的现成数据转换库 | `OperateResult` 等 17 个类 |
+
+依赖方向：ModbusPro →（以后）→ ModbusLib → DataConvertLib（项目引用已配好）。
+
+## 进度（每讲一课更新一节）
+
+- ✅ 3.1 SerialBase 串口打开关闭
+- ✅ 3.2 SendAndReceive 通用方法（`SerialBase.cs` 里最大的一个方法，收发全走它）
+- ✅ 3.3 IModbusRW 读写接口实现（接口立规矩 8 个方法；`ModbusRTU.cs` 认领接口）
+- ✅ 3.4 读取输出输入线圈方法编写（填前两个桩：`ReadCoils` 01 + `ReadInputs` 02；CRC 校验四件套拷进类底部）
+- ✅ 3.5 读取输出输入寄存器方法编写（`ReadHoldingRegisters` 03 + `ReadInputRegisters` 04：整段复制读线圈方法，改四处——功能码、`byteLength = length * 2`、直接返回 data、`<bool[]>` 改 `<byte[]>`）
+- ✅ 3.6 写入单输出线圈方法编写（`WriteSingleCoil` 05：后三步换成"长度 = 请求长度、CRC、`GetByteArrayEquals` 比对应答是否照抄请求"，返回不带尖括号的 `OperateResult`）
+- ✅ 3.7 写入单输出寄存器方法编写（`WriteSingleRegister` 06：复制 05 的代码，改功能码、写入值换成 `AddRange(value)`；方法开头新增入参检查——`value` 必须正好 2 字节）
+- ✅ 3.8 写入多输出线圈方法编写（`WriteMultipleCoils` 0F：`bool[]` 先打包成字节，请求 9 + N 字节、应答固定 8 字节，第五步只比前 6 字节）
+- ✅ 3.9 写入多输出寄存器方法编写（`WriteMultipleRegisters` 10：复制 0F，去掉打包、数量 = `values.Length / 2`；开头新增入参检查——长度必须是 2 的倍数）
+- ✅ 3.10 写入寄存器某个位方法编写（`WriteRegisterBit`：不在接口里。读寄存器 → 用 `SetbitValue` 改那一位 → 写回；地址写成 `"寄存器.位"`）
+
+**第 3 章全部完成。** 下一章：4.x ModbusRTU 通信测试软件开发（WinForms 界面）
+- ✅ 4.1 ModbusRTU软件UI界面设计（主程序窗体 `Form1` 改名 `FrmModbusRTU`：`FrmModbusRTU.cs` + `FrmModbusRTU.Designer.cs`。两个分组"通信参数""读写测试"，共 14 个输入控件、4 个按钮、1 个消息列表 `lst_Info`。这一课只有界面，还没有任何按钮代码）
+- ✅ 4.2 通信参数初始化及串口连接（`FrmModbusRTU.cs`：字段 `slaveId/start/count/modbus/isConnected`，`InitParam()` 给下拉框填选项，`btn_Open_Click`、`btn_Close_Click`、`AddLog()`。主程序工程已引用 ModbusLib 和 DataConvertLib）
+- ✅ 4.3 读取输入输出线圈方法测试（`FrmModbusRTU.cs` 新增三个方法：`btn_ReadData_Click`（点“读取数据”时执行）、`CommonVerify()`（点读取先做 4 项检查：串口开了没、“从站地址”是不是 0~255、“起始地址”和“读取数量”是不是 0~65535，合格才把三个下拉框的文字换成枚举值）、`ReadBool()`（存储区是输出线圈就调 `ReadCoils`，是输入线圈就调 `ReadInputs`，是寄存器就写“暂时不支持该存储区”；成功把每个线圈的 True/False 用空格隔开写进日志）。另外加了 4 个字段 `dataType/storeArea/dataFormat/rcResult`，`InitParam()` 里加了“数据类型”下拉框的 13 个选项）
+
+**第 4 章（做到哪记到哪）**
+
+> ⚠️ 4.2 对照视频改过三个名字：`txt_StartAddr`→`txt_Start`、`txt_Length`→`txt_Count`、`txt_Data`→`txt_Write`，其余和视频一致。
+> ⚠️ 4.2 有三处视频里没拍到，是我按上下文补的：① 已打开时再点“打开串口”的提示文字（我写“串口已经打开”）；② 打开失败时走 `else`，日志写“串口打开失败：”加失败原因；③ `var result = modbus.Open(...)` 这一行接返回值的那半句。`StoreArea` 四个选项用的是中文名（输出线圈0x 等），和视频里看到的样子一致，但视频字太小，不保证逐字相同。日志第 1 列的小图标用素材文件夹的 `image`：`imageList1` 里 0 是 info.ico、1 是 warning.ico、2 是 error.ico。这个顺序视频里没看清，是我定的。
+> ⚠️ 4.3 按钮在工程里叫 `btn_ReadData`（4.1 时起的名），视频里双击生成的方法叫 `btn_Read_Click`；我写成了 `btn_ReadData_Click`，只差名字。
+> ⚠️ 4.3 `switch (dataType)` 里除了 Bool 以外的 11 个 `case`（Short、UShort、Int、UInt、Float、Double、Long、ULong、String、ByteArray、HexString）现在是空的，视频里就是这样，后面几课再填。
+> ⚠️ 4.3 视频里第二条提示是“请检查热址地址是否为有效的无符号类型”，“热址”是老师打错的字，我写成了“站址”。第三条是“读取数量”还是别的，视频字小看不清，我按“读取数量”写的。
+> ⚠️ 4.3 老师代码原样保留的一个现象：存储区选了寄存器时，日志会出两行——“读取失败，暂时不支持该存储区”和“读取失败：读取失败，暂时不支持该存储区”。第一行是 `default` 里写的，第二行是后面 `else` 里把失败原因又拼了一遍。实测确认是这样，要不要去掉第一行由你定。
+
+## 与视频的四处不同（故意改的，代码逻辑没变）
+
+1. **DataConvertLib 目标框架 v4.6 → v4.8**：你这台电脑没装 .NET 4.6 目标包（装了 4.8），编译不过；库里没有任何 4.6 专属代码，统一成 v4.8 最省事。
+2. **SerialBase.cs 笔误一（3.1）**：视频 `this.serialPort.ReadTimeout = WriteTimeOut;` 左边属性名写错（应为 `WriteTimeout`，.NET 写超时一直没被赋值；两值同为 500 所以老师没发现）。已改正并留 ⚠️ 注释。
+3. **SerialBase.cs 笔误二（3.2）**：视频 SendAndReceive 结尾 `return OperateResult.CreateSuccessResult(request);` 把自己发出去的请求当结果返回了，应为 **`response`**（收到的应答）。已改正并留 ⚠️ 注释——照抄视频的话，不管从站回什么，你拿到的永远是自己发的那串。
+4. **ModbusRTU.cs 笔误三（3.6）**：视频 `WriteSingleCoil` 最外层 else 写 `return OperateResult.CreateFailResult(result);`，编译不过（CS1503：不带尖括号的 `CreateFailResult` 没有"收一个结果"的版本）。改为 `return new OperateResult(false, result.ErrorCode, result.Message);`，已留 ⚠️ 注释。
+
+## 学习建议
+
+- 现在的主看对象是 `Library\ModbusRTU.cs`：9 个方法都填完了。建议按"第五步怎么写"分三组读——读方法（3.4/3.5，挖数据）、写单个（3.6/3.7，整条比）、写多个（3.8/3.9，比前 6 字节），最后看 `WriteRegisterBit`（3.10，怎么把读和写拼起来）。
+- `Interface\IModbusRW.cs` 对照《3.3》：8 行签名逐行问自己"对应哪个功能码"。
+- `Base\SerialBase.cs` 对照《3.1》《3.2》；合上笔记能复述 Open 五步 + SendAndReceive 六步才算过。
+- 自测三问先自己答，再展开答案。
+- 3.5 更正：本工程 CRC 表曾有 12 项与资料 `CRC.txt` 不符（3.4 手抄错误），已改正并用第 2 章例报文实测通过；报错提示字符串改为视频原样的半角冒号 `"返回报文错误: "`。
+- 3.6 实测：用工程 DLL 对 2.6 例应答（照抄 / 内容不同 / 改坏 1 字节 / 5 字节异常应答）走了一遍三条检查，停的位置和提示都符合预期；2 条请求 CRC 与独立算法一致。
+- 3.7 实测：**真实调用** `WriteSingleRegister` 传 `null` 和 3 字节数组，都在入参检查处返回失败、没碰串口；2.7 例应答（照抄 / 地址不同 / 值不同 / 改坏 1 字节 / 5 字节异常应答）按方法里的三句判断顺序走，停的位置和提示都符合预期。
+- 3.8 实测：**真实调用**打包函数（4 组 `bool[]`，打包后拆回与原数组一致；空数组抛 `ArgumentNullException`）；2.8 例应答（照抄前 6 字节 / 起始地址不同 / 数量不同 / 功能码不同 / 改坏 1 字节 / 原样回发请求 / 异常应答）停的位置和提示都符合预期。
+- 3.9 实测：**真实调用** `WriteMultipleRegisters` 传 `null`、空数组、3 字节、1 字节，都在入参检查处返回失败、没碰串口；2.9 例应答 7 种情况都符合预期。
+- 3.10 实测：**真实调用** `WriteRegisterBit` 传 10 种错误地址，三条提示都正确；`SetbitValue` 7 组实测只改指定位。读、改、写三段要连串口，没执行过。
+- 3.8~3.10 视频代码与工程没有需要修正的差异。
+- 视频和代码冲突时（比如上面那处笔误），以修正后的代码为准，并回笔记核对原因。

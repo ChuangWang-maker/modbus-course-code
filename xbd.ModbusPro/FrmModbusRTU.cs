@@ -1,0 +1,268 @@
+using System;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.Data;
+using System.Drawing;
+using System.IO.Ports;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+using System.Windows.Forms;
+using xbd.DataConvertLib;
+using xbd.ModbusLib;
+
+namespace xbd.ModbusPro
+{
+    public partial class FrmModbusRTU : Form
+    {
+        public FrmModbusRTU()
+        {
+            InitializeComponent();//按设计器里画好的样子创建界面
+
+            InitParam();//界面建好后，给各个控件填上默认值
+        }
+
+        private byte slaveId = 1;//从站地址
+        private ushort start = 0;//起始地址
+        private ushort count = 1;//读取数量
+        private DataType dataType;//数据类型，即“数据类型”下拉框里选的那一项
+        private StoreArea storeArea;//存储区，即“存储区”下拉框里选的那一项
+        private DataFormat dataFormat;//大小端，即“大小端”下拉框里选的那一项
+        private OperateResult<bool[]> rcResult;//读线圈的结果：IsSuccess 是成没成，Content 是读到的每个线圈的通断，Message 是失败原因
+        private ModbusRTU modbus = new ModbusRTU();//串口通信对象
+        private bool isConnected = false;//串口是否已打开
+
+        //初始化通信参数
+        private void InitParam()
+        {
+            // 让“说明”这一列占满列表剩下的宽度：列表总宽减去第 1 列的宽，再留 20 的边
+            this.lst_Info.Columns[1].Width = this.lst_Info.Width - this.lst_Info.Columns[0].Width - 20;
+
+            //初始化端口号
+            string[] portList = SerialPort.GetPortNames();//读取设备管理器里现有的串口名，如 "COM1"、"COM3"
+
+            if (portList.Length > 0)//一台串口都没有时下拉框留空，不报错
+            {
+                this.cmb_PortName.Items.AddRange(portList);//把读到的串口名填进“端口号”下拉框
+                this.cmb_PortName.SelectedIndex = 0;//默认选中第 1 个串口
+            }
+
+            //初始化波特率
+            this.cmb_BaudRate.Items.AddRange(new string[] { "4800", "9600", "19200", "38400" });//给“波特率”下拉框填 4 档
+            this.cmb_BaudRate.SelectedIndex = 1;//默认选中第 2 个，即 9600
+
+            //初始化校验位
+            this.cmb_Parity.Items.AddRange(Enum.GetNames(typeof(Parity)));//把校验位的全部选项名填进“校验位”下拉框
+            this.cmb_Parity.SelectedIndex = 0;//默认选中第 1 个，即 None
+
+            //初始化数据位
+            this.cmb_DataBits.Items.AddRange(new string[] { "7", "8" });//给“数据位”下拉框填 7、8 两档
+            this.cmb_DataBits.SelectedIndex = 1;//默认选中第 2 个，即 8
+
+            //初始化停止位
+            this.cmb_StopBits.Items.AddRange(Enum.GetNames(typeof(StopBits)));//把停止位的全部选项名填进“停止位”下拉框
+            this.cmb_StopBits.SelectedIndex = 1;//默认选中第 2 个，即 One
+
+            //初始化大小端
+            this.cmb_DataFormat.Items.AddRange(Enum.GetNames(typeof(DataFormat)));//把 ABCD、BADC、CDAB、DCBA 四个选项名填进“大小端”下拉框
+            this.cmb_DataFormat.SelectedIndex = 0;//默认选中第 1 个，即 ABCD
+
+            //初始化存储区
+            this.cmb_StoreArea.Items.AddRange(Enum.GetNames(typeof(StoreArea)));//把四个存储区的选项名填进“存储区”下拉框
+            this.cmb_StoreArea.SelectedIndex = 0;//默认选中第 1 个，即输出线圈0x
+
+                //初始化数据类型
+                this.cmb_DataType.Items.AddRange(Enum.GetNames(typeof(DataType)));//把数据类型的全部选项名填进“数据类型”下拉框
+                this.cmb_DataType.SelectedIndex = 0;//默认选中第 1 个，即 Bool
+
+            //初始化TextBox
+            this.txt_SlaveId.Text = slaveId.ToString();//“从站地址”文本框显示默认值 1
+            this.txt_Start.Text = start.ToString();//“起始地址”文本框显示默认值 0
+            this.txt_Count.Text = count.ToString();//“读取数量”文本框显示默认值 1
+        }
+
+        // 点“打开串口”按钮时执行
+        private void btn_Open_Click(object sender, EventArgs e)
+        {
+            if (isConnected)//串口已经是打开的
+            {
+                AddLog(1, "串口已经打开");//在列表里写一条提示，1 用警告图标
+                return;//后面的代码不执行，这一行就退出本方法
+            }
+
+            // 把“校验位”下拉框里选的文字变回枚举值，true 表示不管大小写
+            Parity parity = (Parity)Enum.Parse(typeof(Parity), this.cmb_Parity.Text.Trim(), true);
+            // 把“停止位”下拉框里选的文字变回枚举值，true 表示不管大小写
+            StopBits stopBits = (StopBits)Enum.Parse(typeof(StopBits), this.cmb_StopBits.Text.Trim(), true);
+
+            // 按界面上选的 5 个参数打开串口：端口号、波特率、校验位、数据位、停止位
+            var result = modbus.Open(this.cmb_PortName.Text, Convert.ToInt32(this.cmb_BaudRate.Text), parity, Convert.ToInt32(this.cmb_DataBits.Text), stopBits);
+
+            if (result.IsSuccess)//串口打开成功
+            {
+                AddLog(0, "串口打开成功");//0 用信息图标
+                isConnected = true;//记下串口现在是打开的
+            }
+            else//串口没打开，result.Message 是失败原因
+            {
+                AddLog(2, "串口打开失败：" + result.Message);//2 用错误图标
+            }
+        }
+
+        // 点“关闭串口”按钮时执行
+        private void btn_Close_Click(object sender, EventArgs e)
+        {
+            if (isConnected)//串口现在是打开的才关
+            {
+                modbus.Close();//关闭串口
+                isConnected = false;//记下串口现在是关着的
+                AddLog(0, "串口关闭成功");//0 用信息图标
+            }
+        }
+
+        // 存储区下拉框的四个选项，名字里的数字是存储区编号
+        public enum StoreArea
+        {
+            输出线圈0x,
+            输入线圈1x,
+            输入寄存器3x,
+            输出寄存器4x
+        }
+
+        /// <summary>
+        /// 在列表最上面加一行日志：第 1 列是当前时间，第 2 列是日志内容
+        /// </summary>
+        /// <param name="index">图标编号：0 是信息图标，1 是警告图标，2 是错误图标</param>
+        /// <param name="log">日志内容</param>
+        private void AddLog(int index, string log)
+        {
+            // 新建一行，第 1 列填当前时间，格式如 2026-12-12 15:30:05
+            ListViewItem listViewItem = new ListViewItem(DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"), index);
+            listViewItem.SubItems.Add(log);//给这一行加第 2 列，填日志内容
+
+            //往后面添加
+            //this.lst_Info.Items.Add(listViewItem);
+
+            //往前面插入
+            this.lst_Info.Items.Insert(0, listViewItem);//把这一行插到列表第 1 行的位置，0 表示最上面
+
+        }
+
+        // 点“读取数据”按钮时执行
+        private void btn_ReadData_Click(object sender, EventArgs e)
+        {
+            // CommonVerify() 检查界面上的参数，4 项都合格返回 true，有一项不合格就往日志里写一条提示并返回 false
+            if (CommonVerify())
+            {
+                switch (dataType)//按“数据类型”下拉框里选的类型，决定怎么读
+                {
+                    case DataType.Bool://选的是 Bool，读线圈
+                        ReadBool(storeArea, slaveId, start, count);//去读线圈，读到的结果由 ReadBool 写进日志列表
+                        break;//跳出 switch
+                    case DataType.Short:
+                        break;
+                    case DataType.UShort:
+                        break;
+                    case DataType.Int:
+                        break;
+                    case DataType.UInt:
+                        break;
+                    case DataType.Float:
+                        break;
+                    case DataType.Double:
+                        break;
+                    case DataType.Long:
+                        break;
+                    case DataType.ULong:
+                        break;
+                    case DataType.String:
+                        break;
+                    case DataType.ByteArray:
+                        break;
+                    case DataType.HexString:
+                        break;
+                    default://选的是上面没列到的类型
+                        AddLog(1, "读取失败，暂时不支持该类型");//1 用警告图标
+                        break;
+                }
+            }
+        }
+
+        /// <summary>
+        /// 读线圈：从站返回的每个线圈是通还是断，用空格隔开写进日志列表。
+        /// </summary>
+        /// <param name="storeArea">存储区，只支持“输出线圈0x”和“输入线圈1x”，选寄存器会在日志里写“暂时不支持该存储区”</param>
+        /// <param name="slaveId">从站地址，读命令报文的第 1 个字节</param>
+        /// <param name="start">从几号线圈开始读，报文里的第 2、3 个字节</param>
+        /// <param name="count">要读的线圈个数，报文里的第 4、5 个字节</param>
+        private void ReadBool(StoreArea storeArea, byte slaveId, ushort start, ushort count)
+        {
+            switch (storeArea)//按“存储区”下拉框里选的存储区，决定调哪个读方法
+            {
+                case StoreArea.输出线圈0x://选的是“输出线圈0x”
+                    rcResult = modbus.ReadCoils(start, count, slaveId);//读输出线圈（功能码 01），结果存进 rcResult
+                    break;
+                case StoreArea.输入线圈1x://选的是“输入线圈1x”
+                    rcResult = modbus.ReadInputs(start, count, slaveId);//读输入线圈（功能码 02），结果存进 rcResult
+                    break;
+                default://选的是“输入寄存器3x”或“输出寄存器4x”，寄存器不能用读线圈的方法读
+                    // 不发命令，直接做一个失败的结果，失败原因就是引号里这句话
+                    rcResult = OperateResult.CreateFailResult<bool[]>("读取失败，暂时不支持该存储区");
+                    AddLog(1, "读取失败，暂时不支持该存储区");//1 用警告图标
+                    break;
+            }
+
+            if (rcResult.IsSuccess)//读取成功
+            {
+                // rcResult.Content 是 bool 数组，一个线圈占一项，通是 True，断是 False
+                // GetStringFromValueArray 把数组拼成一个字符串，各项之间用空格隔开，如 "True False True"
+                AddLog(0, "读取成功：" + StringLib.GetStringFromValueArray(rcResult.Content));//0 用信息图标
+            }
+            else//读取没成，rcResult.Message 是失败原因
+            {
+                AddLog(1, "读取失败：" + rcResult.Message);//1 用警告图标
+            }
+        }
+
+        /// <summary>
+        /// 通用验证方法
+        /// </summary>
+        /// <returns></returns>
+        private bool CommonVerify()
+        {
+            if (isConnected==false)//串口没打开
+            {
+                AddLog(1, "请检查是否已经打开串口");//1 用警告图标
+                return false;//返回 false，这一行后面的检查不做了
+            }
+
+            // 把“从站地址”文本框里的文字变成数字，存进 slaveId；变不成数字时 TryParse 返回 false
+            if (!byte.TryParse(this.txt_SlaveId.Text,out slaveId))
+            {
+                AddLog(1, "请检查站址地址是否为有效的无符号类型");//1 用警告图标
+                return false;
+            }
+
+            // 把“起始地址”文本框里的文字变成数字，存进 start
+            if (!ushort.TryParse(this.txt_Start.Text, out start))
+            {
+                AddLog(1, "请检查起始地址是否为有效的无符号整型");//1 用警告图标
+                return false;
+            }
+
+            // 把“读取数量”文本框里的文字变成数字，存进 count
+            if (!ushort.TryParse(this.txt_Count.Text, out count))
+            {
+                AddLog(1, "请检查读取数量是否为有效的无符号整型");//1 用警告图标
+                return false;
+            }
+
+            // 把三个下拉框里选的文字变回枚举值：数据类型、存储区、大小端。true 表示不管大小写
+            dataType = (DataType)Enum.Parse(typeof(DataType), this.cmb_DataType.Text, true);
+            storeArea = (StoreArea)Enum.Parse(typeof(StoreArea), this.cmb_StoreArea.Text, true);
+            dataFormat = (DataFormat)Enum.Parse(typeof(DataFormat), this.cmb_DataFormat.Text, true);
+            return true;//上面的检查都过了，返回 true
+        }
+    }
+}
+
