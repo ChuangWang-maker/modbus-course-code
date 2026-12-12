@@ -349,8 +349,15 @@ namespace xbd.ModbusPro
         /// 写入值填 "1 0 1"，起始地址填 2，发的是 01 0F 00 02 00 03 01 05 36 94，把从站的 2~4 号 3 个线圈写成通、断、通。
         /// 3 个线圈也占 1 个字节，这个字节的高 5 位没有用到，补 0
         /// 写入值不填时按 1 个 0 处理，把从站 start 号线圈写成断
+        /// 存储区选“保持型寄存器4x”时写的不是线圈，是寄存器里的某一位，写入值只能填 1 个数，“读取数量”框这时填位序号（0~15）：
+        /// 例：0 号寄存器现在的值是 1，从站地址 1、起始地址 0、读取数量 3、写入值 1，调用 WriteBool(storeArea, 1, 0, "1")，把 0 号寄存器的第 3 位写成 1：
+        ///   ① 先读出 0 号寄存器现在的值：发 01 03 00 00 00 01 84 0A，收 01 03 02 00 01 79 84（00 01 就是 0 号寄存器现在的值）
+        ///   ② 把 00 01 的第 3 位改成 1，变成 00 09
+        ///   ③ 写回去：发 01 06 00 00 00 09 49 CC，收 01 06 00 00 00 09 49 CC（从站原样发回来，表示写好了）
+        ///   日志写“写入成功”
+        /// 存储区选“保持型寄存器4x”时写入值填 "1 0" 发不了报文，日志写“写入失败：寄存器位写入只支持单个写入”
         /// </summary>
-        /// <param name="storeArea">存储区，只支持“输出线圈0x”，选别的会在日志里写“写入失败：该存储区暂时不支持写入”</param>
+        /// <param name="storeArea">存储区，“输出线圈0x”写线圈的通断，“保持型寄存器4x”写寄存器里的某一位，选“输入线圈1x”“输入寄存器3x”会在日志里写“写入失败：该存储区暂时不支持写入”</param>
         /// <param name="slaveId">从站地址，发出去的报文的第 1 个字节，例子里是 01</param>
         /// <param name="start">要写的线圈的线圈号，报文的第 2、3 个字节，例子里是 00 00</param>
         /// <param name="writeValue">“写入值”文本框里的文字，1 是通，0 是断；多个值用空格隔开，如 "1 0 1 1" 是连着写 4 个线圈</param>
@@ -360,7 +367,7 @@ namespace xbd.ModbusPro
             // 文字里有空格时按空格分开，"1 0" 变成两项的数组 [true, false]
             bool[] values = BitLib.GetBitArrayFromBitArrayString(writeValue);
             // 先给 wResult 一个失败结果，下面没走到任何写方法时，日志就写这一句的原因
-            //（存储区选了“输入线圈1x”“输入寄存器3x”“保持型寄存器4x”时会走到这里，这三个分支现在还是空的）
+            //（存储区选了“输入线圈1x”“输入寄存器3x”时会走到这里，这两个分支现在还是空的）
             wResult = OperateResult.CreateFailResult("该存储区暂时不支持写入");
             switch (storeArea)//按“存储区”下拉框里选的存储区，决定调哪个写方法
             {
@@ -385,7 +392,21 @@ namespace xbd.ModbusPro
                     break;
                 case StoreArea.输入寄存器3x:
                     break;
-                case StoreArea.保持型寄存器4x:
+                case StoreArea.保持型寄存器4x://选的是“保持型寄存器4x”，写的是寄存器里的某一位
+                    //单个位写入
+                    if (values.Length == 1)
+                    {
+                        // 这时“读取数量”框填的是位序号，start + "." + count 把 0 和 3 拼成 "0.3"：0 号寄存器的第 3 位
+                        // WriteRegisterBit 先读出 0 号寄存器（发 01 03 00 00 00 01 84 0A，收 01 03 02 00 01 79 84），
+                        // 把 00 01 的第 3 位改成 1 变成 00 09，再写回去（发 01 06 00 00 00 09 49 CC），结果存进 wResult
+                        wResult = this.modbus.WriteRegisterBit(start + "." + count, values[0], this.dataFormat == DataFormat.ABCD || this.dataFormat == DataFormat.CDAB, slaveId);
+                    }
+                    //多个位写入
+                    else
+                    {
+                        // 写入值填了不止 1 个数就走这里，不发报文
+                        wResult = OperateResult.CreateFailResult("寄存器位写入只支持单个写入");
+                    }
                     break;
                 default://选的是上面没列到的存储区
                     // 不发命令，直接做一个失败的结果，失败原因就是引号里这句话
