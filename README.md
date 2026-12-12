@@ -6,7 +6,7 @@
 
 | 项目 | 是什么 | 现在有什么 |
 |------|--------|-----------|
-| **xbd.ModbusPro** | 主程序（WinForms 界面） | FrmModbusRTU（4.1 界面、4.2 串口打开关闭、4.3 读取数据里的读线圈已写好） |
+| **xbd.ModbusPro** | 主程序（WinForms 界面） | FrmModbusRTU（4.1 界面、4.2 串口打开关闭、4.3 读线圈、4.4 读寄存器（Short）已写好） |
 | **xbd.ModbusLib** | 通信类库（学的东西都在这） | 3.3 起分了 4 个文件夹：`Base\SerialBase.cs`（Open/Close/SendAndReceive）、`Helper\SimpleHybirdLock.cs`（收发锁）、`Interface\IModbusRW.cs`（8 个读写方法的接口）、`Library\ModbusRTU.cs`（实现类：8 个接口方法全部填好——4 个读 + 4 个写；另加一个接口里没有的 `WriteRegisterBit`。没有占位桩了） |
 | **xbd.DataConvertLib** | 老师提供的现成数据转换库 | `OperateResult` 等 17 个类 |
 
@@ -29,6 +29,7 @@
 - ✅ 4.1 ModbusRTU软件UI界面设计（主程序窗体 `Form1` 改名 `FrmModbusRTU`：`FrmModbusRTU.cs` + `FrmModbusRTU.Designer.cs`。两个分组"通信参数""读写测试"，共 14 个输入控件、4 个按钮、1 个消息列表 `lst_Info`。这一课只有界面，还没有任何按钮代码）
 - ✅ 4.2 通信参数初始化及串口连接（`FrmModbusRTU.cs`：字段 `slaveId/start/count/modbus/isConnected`，`InitParam()` 给下拉框填选项，`btn_Open_Click`、`btn_Close_Click`、`AddLog()`。主程序工程已引用 ModbusLib 和 DataConvertLib）
 - ✅ 4.3 读取输入输出线圈方法测试（`FrmModbusRTU.cs` 新增三个方法：`btn_ReadData_Click`（点“读取数据”时执行）、`CommonVerify()`（点读取先做 4 项检查：串口开了没、“从站地址”是不是 0~255、“起始地址”和“读取数量”是不是 0~65535，合格才把三个下拉框的文字换成枚举值）、`ReadBool()`（存储区是输出线圈就调 `ReadCoils`，是输入线圈就调 `ReadInputs`，是寄存器就写“暂时不支持该存储区”；成功把每个线圈的 True/False 用空格隔开写进日志）。另外加了 4 个字段 `dataType/storeArea/dataFormat/rcResult`，`InitParam()` 里加了“数据类型”下拉框的 13 个选项）
+- ✅ 4.4 读取输入输出寄存器方法测试（`FrmModbusRTU.cs` 新增 `rrResult` 字段和 `ReadShort()` 方法，“数据类型”选 Short 时调它：输入寄存器3x→`ReadInputRegisters`（04），保持型寄存器4x→`ReadHoldingRegisters`（03），选线圈→“暂时不支持该存储区”；读到的字节用 `ShortLib.GetShortArrayFromByteArray(字节, dataFormat)` 按“大小端”下拉框拼成 short 再写进日志）
 
 **第 4 章（做到哪记到哪）**
 
@@ -38,6 +39,10 @@
 > ⚠️ 4.3 `switch (dataType)` 里除了 Bool 以外的 11 个 `case`（Short、UShort、Int、UInt、Float、Double、Long、ULong、String、ByteArray、HexString）现在是空的，视频里就是这样，后面几课再填。
 > ⚠️ 4.3 视频里第二条提示是“请检查热址地址是否为有效的无符号类型”，“热址”是老师打错的字，我写成了“站址”。第三条是“读取数量”还是别的，视频字小看不清，我按“读取数量”写的。
 > ⚠️ 4.3 老师代码原样保留的一个现象：存储区选了寄存器时，日志会出两行——“读取失败，暂时不支持该存储区”和“读取失败：读取失败，暂时不支持该存储区”。第一行是 `default` 里写的，第二行是后面 `else` 里把失败原因又拼了一遍。实测确认是这样，要不要去掉第一行由你定。
+> ⚠️ 4.4 改了一个 4.2 起的名字：存储区第 4 项原来是“输出寄存器4x”，视频里老师用的是“**保持型寄存器4x**”，已改成和视频一致（`StoreArea` 枚举和两处注释）。
+> ⚠️ 4.4 `ReadShort` 的 `default` 里老师只做了失败结果、没有单独写日志，所以选线圈时日志只有一行“读取失败：暂时不支持该存储区”。这和 4.3 的 `ReadBool`（出两行）不一样，是视频里的差别，照视频写的。
+> ⚠️ 4.4 视频后半段（约 4 分半起）是在装虚拟串口软件 VSPD、用 Modbus Slave 模拟从站来测试，这部分不涉及代码。视频最后十几秒老师开始写 `ReadInt`，那是下一课的内容，没有写进工程。
+> ⚠️ 4.4 实测只做了不连串口的部分：选线圈时出一行提示、Bool 分支没被改坏、`00 01 FF FE` 按 ABCD 拼成 `1 -2`。真实读寄存器没测。
 
 ## 与视频的四处不同（故意改的，代码逻辑没变）
 

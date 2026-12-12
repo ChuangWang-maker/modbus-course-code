@@ -29,6 +29,7 @@ namespace xbd.ModbusPro
         private StoreArea storeArea;//存储区，即“存储区”下拉框里选的那一项
         private DataFormat dataFormat;//大小端，即“大小端”下拉框里选的那一项
         private OperateResult<bool[]> rcResult;//读线圈的结果：IsSuccess 是成没成，Content 是读到的每个线圈的通断，Message 是失败原因
+        private OperateResult<byte[]> rrResult;//读寄存器的结果：IsSuccess 是成没成，Content 是读到的字节（一个寄存器占 2 个字节），Message 是失败原因
         private ModbusRTU modbus = new ModbusRTU();//串口通信对象
         private bool isConnected = false;//串口是否已打开
 
@@ -126,7 +127,7 @@ namespace xbd.ModbusPro
             输出线圈0x,
             输入线圈1x,
             输入寄存器3x,
-            输出寄存器4x
+            保持型寄存器4x
         }
 
         /// <summary>
@@ -159,7 +160,8 @@ namespace xbd.ModbusPro
                     case DataType.Bool://选的是 Bool，读线圈
                         ReadBool(storeArea, slaveId, start, count);//去读线圈，读到的结果由 ReadBool 写进日志列表
                         break;//跳出 switch
-                    case DataType.Short:
+                    case DataType.Short://选的是 Short，读寄存器
+                        ReadShort(storeArea, slaveId, start, count);//去读寄存器，读到的结果由 ReadShort 写进日志列表
                         break;
                     case DataType.UShort:
                         break;
@@ -205,7 +207,7 @@ namespace xbd.ModbusPro
                 case StoreArea.输入线圈1x://选的是“输入线圈1x”
                     rcResult = modbus.ReadInputs(start, count, slaveId);//读输入线圈（功能码 02），结果存进 rcResult
                     break;
-                default://选的是“输入寄存器3x”或“输出寄存器4x”，寄存器不能用读线圈的方法读
+                default://选的是“输入寄存器3x”或“保持型寄存器4x”，寄存器不能用读线圈的方法读
                     // 不发命令，直接做一个失败的结果，失败原因就是引号里这句话
                     rcResult = OperateResult.CreateFailResult<bool[]>("读取失败，暂时不支持该存储区");
                     AddLog(1, "读取失败，暂时不支持该存储区");//1 用警告图标
@@ -223,6 +225,42 @@ namespace xbd.ModbusPro
                 AddLog(1, "读取失败：" + rcResult.Message);//1 用警告图标
             }
         }
+
+            /// <summary>
+            /// 读寄存器，每个寄存器按有符号 16 位整数（short）解读，结果写进日志列表。
+            /// 例：起始地址 0、读取数量 2，从站的 0 号寄存器是 1、1 号寄存器是 -2，日志写“读取成功：1 -2”。
+            /// </summary>
+            /// <param name="storeArea">存储区，只支持“输入寄存器3x”和“保持型寄存器4x”，选线圈会在日志里写“暂时不支持该存储区”</param>
+            /// <param name="slaveId">从站地址，读命令报文的第 1 个字节</param>
+            /// <param name="start">从几号寄存器开始读，报文里的第 2、3 个字节</param>
+            /// <param name="count">要读的寄存器个数，报文里的第 4、5 个字节</param>
+            private void ReadShort(StoreArea storeArea, byte slaveId, ushort start, ushort count)
+            {
+                switch (storeArea)//按“存储区”下拉框里选的存储区，决定调哪个读方法
+                {
+                    case StoreArea.输入寄存器3x://选的是“输入寄存器3x”
+                        rrResult = modbus.ReadInputRegisters(start, count, slaveId);//读输入寄存器（功能码 04），结果存进 rrResult
+                        break;
+                    case StoreArea.保持型寄存器4x://选的是“保持型寄存器4x”
+                        rrResult = modbus.ReadHoldingRegisters(start, count, slaveId);//读保持寄存器（功能码 03），结果存进 rrResult
+                        break;
+                    default://选的是“输出线圈0x”或“输入线圈1x”，线圈不能用读寄存器的方法读
+                        rrResult = OperateResult.CreateFailResult<byte[]>("暂时不支持该存储区");//不发命令，直接做一个失败的结果
+                        break;
+                }
+
+                if (rrResult.IsSuccess)//读取成功
+                {
+                    // rrResult.Content 是字节数组，一个寄存器占 2 个字节，例：00 01 FF FE
+                    // GetShortArrayFromByteArray 按“大小端”下拉框的顺序把每 2 个字节拼成 1 个 short，例：1 -2
+                    // GetStringFromValueArray 把 short 数组拼成一个字符串，各数之间用空格隔开，例："1 -2"
+                    AddLog(0, "读取成功：" + StringLib.GetStringFromValueArray(ShortLib.GetShortArrayFromByteArray(rrResult.Content, dataFormat)));//0 用信息图标
+                }
+                else//读取没成，rrResult.Message 是失败原因
+                {
+                    AddLog(1, "读取失败：" + rrResult.Message);//1 用警告图标
+                }
+            }
 
         /// <summary>
         /// 通用验证方法
