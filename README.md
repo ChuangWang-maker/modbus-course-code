@@ -6,7 +6,7 @@
 
 | 项目 | 是什么 | 现在有什么 |
 |------|--------|-----------|
-| **xbd.ModbusPro** | 主程序（WinForms 界面） | FrmModbusRTU（4.1 界面、4.2 串口打开关闭、4.3 读线圈、4.4 读寄存器（Short）、4.5 写单个线圈、4.6 写多个线圈、4.7 写单个寄存器（Short）已写好） |
+| **xbd.ModbusPro** | 主程序（WinForms 界面） | FrmModbusRTU（4.1 界面、4.2 串口打开关闭、4.3 读线圈、4.4 读寄存器（Short）、4.5 写单个线圈、4.6 写多个线圈、4.7 写单个寄存器（Short）、4.8 写多个寄存器（Short/UShort/Int/UInt/Float）已写好） |
 | **xbd.ModbusLib** | 通信类库（学的东西都在这） | 3.3 起分了 4 个文件夹：`Base\SerialBase.cs`（Open/Close/SendAndReceive）、`Helper\SimpleHybirdLock.cs`（收发锁）、`Interface\IModbusRW.cs`（8 个读写方法的接口）、`Library\ModbusRTU.cs`（实现类：8 个接口方法全部填好——4 个读 + 4 个写；另加一个接口里没有的 `WriteRegisterBit`。没有占位桩了） |
 | **xbd.DataConvertLib** | 老师提供的现成数据转换库 | `OperateResult` 等 17 个类 |
 
@@ -77,7 +77,22 @@
 > ⚠️ 4.7 测试时改过你 Slave 里 0 号和 2 号寄存器、0 号线圈，**测试完都写回了**：现在 0~4 号寄存器是 `1 -2 300 0 0`，0~7 号线圈是 `1 0 1 0 1 0 0 0`，和这一课测试开始前一样。
 > ⚠️ 4.7 修了 4.6 留下的一个注释错误：`WriteBool` 方法头里 `storeArea` 的说明当时改完没删旧的那行，两行并存，这次单独提交删掉了旧的那行。`WriteBool` 里我 4.5 加的那行临时失败结果（`switch` 前的“该存储区暂时不支持写入”）还在，视频里 `WriteBool` 的“输入线圈1x”“输入寄存器3x”两个分支是空的。
 > ⚠️ 4.7 `switch (dataType)` 里除了 Bool、Short 以外的 10 个 `case`，视频里就是这样，后面几课再填。
-> ⚠️ 4.5 `switch (dataType)` 里除了 Bool 以外的 11 个 `case` 还是空的，视频里就是这样。4.7 课时这 10 个空分支各加了一行临时提示，见 4.7。
+- ✅ 4.8 写入多个寄存器方法测试（`FrmModbusRTU.cs` 五处改动：① `WriteShort()` 里“多个寄存器”的 `else` 换成老师写的一行：`wResult = this.modbus.WriteMultipleRegisters(start, ByteArrayLib.GetByteArrayFromShortArray(values, this.dataFormat), slaveId);`——写入值填几个数就发 10 功能码一次写几个寄存器（我 4.7 临时加的“暂时不支持写入多个寄存器”那行删掉了）；② 新增 `WriteUShort()`、`WriteInt()`、`WriteUInt()`、`WriteFloat()` 四个方法，结构和 `WriteShort` 一样，只是换成各自的转换方法（如 Int 用 `IntLib.GetIntArrayFromString` + `GetByteArrayFromIntArray`）；③ “数据类型”下拉框选 UShort、Int、UInt、Float 时，按钮 `switch` 里的临时提示换成调这四个方法；④ 剩下 Double 等 6 个 `case` 还是临时提示；⑤ `WriteShort` 方法头的说明补了写多个寄存器的例子）
+> ⚠️ 4.8 Short 和另外四个类型有个差别：`WriteShort` 写入值只填 1 个数时发 06（写单个寄存器）；`WriteUShort/WriteInt/WriteUInt/WriteFloat` 不分单个多个，填 1 个数也发 10（写多个寄存器）。这是照视频最终版写的（视频中间 `WriteInt` 曾保留“1 个数走 06”的分支，最后删掉了）。
+> ⚠️ 4.8 Int、UInt、Float 的 1 个数占 4 个字节 = 2 个寄存器：写入值填 `524`，Int/UInt 发 `01 10 00 00 00 02 04 00 00 02 0C F2 CA`（524 拆成 `00 00` 和 `02 0C` 两半，0 号寄存器是 0、1 号寄存器是 524）；Float 发 `01 10 00 00 00 02 04 44 03 00 00 17 5F`。Short/UShort 的 1 个数只占 1 个寄存器：写入值 `1 2` 发 `01 10 00 00 00 02 04 00 01 00 02 23 AE`。应答都是 `01 10 00 00 00 数量` 加校验码共 8 个字节，从站不回传写入的数据。校验码用类库自己的 `CRC16` 核对过。
+> ⚠️ 4.8 **真实串口收发**（程序用 COM30，你的 Modbus Slave 用 COM31 当从站，从站地址 1，存储区“保持型寄存器4x”，大小端 ABCD）：
+>   - Short：写入值 `1 2` → 读回 `1 2`；`1 2 3` → 读回 `1 2 3`；`-100 524` → 读回 `-100 524`；只填 `524` 仍走 06 写单个
+>   - Short 大小端选 BADC 写 `1 2`：按 ABCD 读回 `256 512`，按 BADC 读回 `1 2`（读和写要选同一个大小端）
+>   - UShort：`524`（1 个数，走 10）→ 读回 524；`1 2 3` → 读回 `1 2 3`；`-1` → “写入失败：……值对于 UInt16 太大或太小。”
+>   - Int：`524` → 读回 `0 524`（2 个寄存器）；`-100` → 读回 `-1 -100`（就是 `-100` 的 4 个字节 `FF FF FF 9C` 拆成的两半）；`99999999999` → “写入失败：……值对于 Int32 太大或太小。”
+>   - UInt：`524` → 读回 `0 524`；`-1` → “写入失败：……值对于 UInt32 太大或太小。”
+>   - Float：`524` → 读回 `17411 0`（`17411` 就是 `44 03`，524.0 按 Float 的 4 个字节 `44 03 00 00` 拆成的两半）；`1.5 -2.5` → 读回 `16320 0 -16352 0`；`abc` → “写入失败：……输入字符串的格式不正确。”
+>   - 存储区选“输入寄存器3x” → “写入失败：暂不支持该存储区”；数据类型选 Double → “写入失败：暂不支持该数据类型”
+>   - 点“写入数据”按钮：Short 填 `1 2 3`、UShort 填 `4 5`、Int 填 `100`、UInt 填 `200`、Float 填 `7.5` 都“写入成功”并读回正确
+> ⚠️ 4.8 四个新方法的 `try/catch` 是我加的，视频里没有（和 4.7 的 `WriteShort` 同一条，见下面“与视频的五处不同”第 5 条）：写入值填不合法的数（如 `abc`、`-1`）时不发送报文，日志写“写入失败：”加类库报错的话。
+> ⚠️ 4.8 我写 `WriteFloat` 注释时把 524.0 的字节写错过一次：初稿写成 `43 E3 00 00`，真实串口测试读回 `17411 0` 才发现 524.0 按 Float 是 `44 03 00 00`，注释已改对。类库自己的转换没问题，只是我注释里的例子算错了。
+> ⚠️ 4.8 测试时改过你 Slave 里的寄存器，**测试完写回了**：现在 0~4 号寄存器是 `1 -2 300 0 0`，线圈这一课没动（还是 `1 0 1 0 1 0 0 0`）。
+> ⚠️ 4.5 `switch (dataType)` 里除了 Bool 以外的 11 个 `case` 还是空的，视频里就是这样。4.7 课时这 10 个空分支各加了一行临时提示，见 4.7；4.8 换掉了 UShort、Int、UInt、Float 四个，剩 Double、Long、ULong、String、ByteArray、HexString 6 个还是临时提示。
 > ⚠️ 4.5 按钮在工程里叫 `btn_WriteData`、写入值文本框叫 `txt_Write`（4.1 时起的名），视频里是 `btn_Write` 和 `TXT_Write`，方法名我写成 `btn_WriteData_Click`，只差名字。
 > ⚠️ 4.5 实测（不连串口）：写入值 `1`→`[true]`、`0`→`[false]`、`1 0`→`[true, false]`，`true` 也算通，`abc`、`2`、空都当成断；注释里的两条报文校验码核对过：`01 05 00 00 FF 00` 后面是 `8C 3A`，`01 05 00 00 00 00` 后面是 `CD CA`。**真实串口收发**（程序用 COM30，你的 Modbus Slave 用 COM31 当从站）：2 号线圈写 1 后读回“True True True”，写 0 后读回“True True False”，再写 1 读回“True True True”；存储区选“保持型寄存器4x”日志写“写入失败：该存储区暂时不支持写入”，写入值填 `1 0` 写“写入失败：暂时不支持写入多个线圈”，从站地址填 5（没有这个从站）写“写入失败：请求超时”。测试时把你 Slave 里 2 号线圈写成了 1，没改回去。
 > ⚠️ 4.5 串口没打开时点写入，日志写“写入失败：未将对象引用设置到对象的实例”，这是类库在串口没开时返回的话，读数据也一样，不是本次新写的代码造成的；正常使用时 `CommonVerify()` 会先拦住。
@@ -89,7 +104,7 @@
 2. **SerialBase.cs 笔误一（3.1）**：视频 `this.serialPort.ReadTimeout = WriteTimeOut;` 左边属性名写错（应为 `WriteTimeout`，.NET 写超时一直没被赋值；两值同为 500 所以老师没发现）。已改正并留 ⚠️ 注释。
 3. **SerialBase.cs 笔误二（3.2）**：视频 SendAndReceive 结尾 `return OperateResult.CreateSuccessResult(request);` 把自己发出去的请求当结果返回了，应为 **`response`**（收到的应答）。已改正并留 ⚠️ 注释——照抄视频的话，不管从站回什么，你拿到的永远是自己发的那串。
 4. **ModbusRTU.cs 笔误三（3.6）**：视频 `WriteSingleCoil` 最外层 else 写 `return OperateResult.CreateFailResult(result);`，编译不过（CS1503：不带尖括号的 `CreateFailResult` 没有"收一个结果"的版本）。改为 `return new OperateResult(false, result.ErrorCode, result.Message);`，已留 ⚠️ 注释。
-5. **FrmModbusRTU.cs：`WriteShort` 加了 `try/catch`（4.7）**：视频里写入值填 `50000`、`abc` 时类库会抛异常，程序没有接住。加了 `try/catch` 后，这种情况不发送报文，日志写“写入失败：”加类库报错的话。写入正常的数时和视频一样。
+5. **FrmModbusRTU.cs：5 个写寄存器方法加了 `try/catch`（4.7 的 `WriteShort`，4.8 的 `WriteUShort/WriteInt/WriteUInt/WriteFloat` 同样加）**：视频里写入值填不合法的数（如 `50000`、`abc`）时类库会抛异常，程序没有接住。加了 `try/catch` 后，这种情况不发送报文，日志写“写入失败：”加类库报错的话。写入正常的数时和视频一样。
 
 ## 学习建议
 

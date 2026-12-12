@@ -173,18 +173,18 @@ namespace xbd.ModbusPro
                     case DataType.Short://选的是 Short，写寄存器
                         WriteShort(storeArea, slaveId, start, writeValue);//去写寄存器，写的结果由 WriteShort 写进日志列表
                         break;//跳出 switch
-                    case DataType.UShort://这个类型的写入方法还没写，后面几课再填
-                        AddLog(1, "写入失败：暂不支持该数据类型");//1 用警告图标
-                        break;
-                    case DataType.Int://这个类型的写入方法还没写，后面几课再填
-                        AddLog(1, "写入失败：暂不支持该数据类型");//1 用警告图标
-                        break;
-                    case DataType.UInt://这个类型的写入方法还没写，后面几课再填
-                        AddLog(1, "写入失败：暂不支持该数据类型");//1 用警告图标
-                        break;
-                    case DataType.Float://这个类型的写入方法还没写，后面几课再填
-                        AddLog(1, "写入失败：暂不支持该数据类型");//1 用警告图标
-                        break;
+                    case DataType.UShort://选的是 UShort，写寄存器
+                        WriteUShort(storeArea, slaveId, start, writeValue);//去写寄存器，写的结果由 WriteUShort 写进日志列表
+                        break;//跳出 switch
+                    case DataType.Int://选的是 Int，写寄存器
+                        WriteInt(storeArea, slaveId, start, writeValue);//去写寄存器，写的结果由 WriteInt 写进日志列表
+                        break;//跳出 switch
+                    case DataType.UInt://选的是 UInt，写寄存器
+                        WriteUInt(storeArea, slaveId, start, writeValue);//去写寄存器，写的结果由 WriteUInt 写进日志列表
+                        break;//跳出 switch
+                    case DataType.Float://选的是 Float，写寄存器
+                        WriteFloat(storeArea, slaveId, start, writeValue);//去写寄存器，写的结果由 WriteFloat 写进日志列表
+                        break;//跳出 switch
                     case DataType.Double://这个类型的写入方法还没写，后面几课再填
                         AddLog(1, "写入失败：暂不支持该数据类型");//1 用警告图标
                         break;
@@ -404,7 +404,7 @@ namespace xbd.ModbusPro
         }
 
         /// <summary>
-        /// 写一个寄存器的值，结果写进日志列表
+        /// 写寄存器：写入值里填几个数就写几个寄存器（填 1 个数发 06 写单个，填几个数发 10 写多个），结果写进日志列表
         /// 例：从站地址 1、起始地址 0、写入值 524，调用 WriteShort(storeArea, 1, 0, "524")，把从站的 0 号寄存器写成 524：
         ///   发 01 06 00 00 02 0C 88 AF
         ///      01     从站地址：1 号从站
@@ -415,12 +415,24 @@ namespace xbd.ModbusPro
         ///   收 01 06 00 00 02 0C 88 AF（从站把这 8 个字节原样发回来，表示写好了）
         ///   日志写“写入成功”
         /// 写入值填 -100，发的是 01 06 00 00 FF 9C C8 53，从站的 0 号寄存器写成 -100。
+        /// 写入值填 "1 2"，调用 WriteShort(storeArea, 1, 0, "1 2")，把从站的 0、1 号两个寄存器写成 1、2：
+        ///   发 01 10 00 00 00 02 04 00 01 00 02 23 AE
+        ///      01     从站地址：1 号从站
+        ///      10     功能码：写多个保持型寄存器
+        ///      00 00  要写的是从 0 号寄存器开始（00 是高字节，后面那个 00 是低字节）
+        ///      00 02  要写的寄存器个数：2 个（0 号和 1 号）
+        ///      04     要写的数据一共 4 个字节（每个寄存器 2 个字节，2 个寄存器就是 4 个）
+        ///      00 01  0 号寄存器要写成的值：1（一个寄存器的值占 2 个字节，高字节 00 在前，低字节 01 在后）
+        ///      00 02  1 号寄存器要写成的值：2
+        ///      23 AE  校验码
+        ///   收 01 10 00 00 00 02 41 C8（从站把请求的前 6 个字节原样发回来，后面 2 个是校验码，表示写好了）
+        ///   日志写“写入成功”
         /// 写入值填的不是 -32768~32767 里的整数时（如 50000、abc），不发送报文，日志写“写入失败：数据转换失败：……”
         /// </summary>
         /// <param name="storeArea">存储区，只支持“保持型寄存器4x”，选别的会在日志里写“写入失败：暂不支持该存储区”</param>
         /// <param name="slaveId">从站地址，发出去的报文的第 1 个字节，例子里是 01</param>
-        /// <param name="start">要写的寄存器的寄存器号，报文的第 2、3 个字节，例子里是 00 00，即 0 号寄存器</param>
-        /// <param name="writeValue">“写入值”文本框里的文字，是要写成的数，范围是 -32768~32767，如 "524"。只填 1 个数</param>
+        /// <param name="start">要写的第一个寄存器的寄存器号，后面的寄存器号接着它往上数，报文的第 2、3 个字节，例子里是 00 00，即 0 号寄存器</param>
+        /// <param name="writeValue">“写入值”文本框里的文字，是要写成的数，范围是 -32768~32767，如 "524"。填几个数就写几个寄存器，数之间用空格隔开，如 "1 2"</param>
         private void WriteShort(StoreArea storeArea, byte slaveId, ushort start, string writeValue)
         {
             // values 是 writeValue 里的文字按空格分开后变成的 short 数组：文字 "524" 变成只有一项的数组 [524]，文字 "-100 524" 变成两项的数组 [-100, 524]
@@ -451,9 +463,242 @@ namespace xbd.ModbusPro
                     //多个寄存器
                     else
                     {
-                        // 先给 wResult 一个失败结果（视频里这个分支是空的，空着时日志写的是上一次写入的结果）
-                        wResult = OperateResult.CreateFailResult("暂时不支持写入多个寄存器");
+                        // GetByteArrayFromShortArray 把 [1, 2] 变成 4 个字节 00 01 00 02，每个数 2 个字节，按“大小端”下拉框选的 ABCD 排，高字节 00 在前
+                        // WriteMultipleRegisters 发 01 10 00 00 00 02 04 00 01 00 02 23 AE，结果存进 wResult
+                        wResult = this.modbus.WriteMultipleRegisters(start, ByteArrayLib.GetByteArrayFromShortArray(values, this.dataFormat), slaveId);
                     }
+                    break;
+                default://选的是上面没列到的存储区
+                    // 不发命令，直接做一个失败的结果，失败原因就是引号里这句话
+                    wResult = OperateResult.CreateFailResult("暂不支持该存储区");
+                    break;
+            }
+
+            if (wResult.IsSuccess)//写入成功，从站原样发回了请求
+            {
+                AddLog(0, "写入成功");//0 用信息图标
+            }
+            else//写入没成，wResult.Message 是失败原因
+            {
+                AddLog(1, "写入失败：" + wResult.Message);//1 用警告图标
+            }
+        }
+
+        /// <summary>
+        /// 写寄存器（UShort）：写入值里填几个数就写几个寄存器，走“写多个寄存器”，结果写进日志列表
+        /// 例：从站地址 1、起始地址 0、写入值 524，调用 WriteUShort(storeArea, 1, 0, "524")，把从站的 0 号寄存器写成 524：
+        ///   发 01 10 00 00 00 01 02 02 0C A7 35
+        ///      01     从站地址：1 号从站
+        ///      10     功能码：写多个保持型寄存器（填 1 个数也走这个功能码，和 WriteShort 填 1 个数发 06 不一样）
+        ///      00 00  要写的是从 0 号寄存器开始（00 是高字节，后面那个 00 是低字节）
+        ///      00 01  要写的寄存器个数：1 个（0 号）
+        ///      02     要写的数据一共 2 个字节（1 个寄存器 2 个字节）
+        ///      02 0C  0 号寄存器要写成的值：524 写成 2 个字节
+        ///      A7 35  校验码
+        ///   收 01 10 00 00 00 01 01 C9（从站把请求的前 6 个字节原样发回来，后面 2 个是校验码，表示写好了）
+        ///   日志写“写入成功”
+        /// 写入值填的不是 0~65535 里的整数时（如 -1、abc），不发送报文，日志写“写入失败：数据转换失败：……”
+        /// </summary>
+        /// <param name="storeArea">存储区，只支持“保持型寄存器4x”，选别的会在日志里写“写入失败：暂不支持该存储区”</param>
+        /// <param name="slaveId">从站地址，发出去的报文的第 1 个字节，例子里是 01</param>
+        /// <param name="start">要写的第一个寄存器的寄存器号，后面的寄存器号接着它往上数，报文的第 2、3 个字节，例子里是 00 00，即 0 号寄存器</param>
+        /// <param name="writeValue">“写入值”文本框里的文字，是要写成的数，范围是 0~65535，如 "524"。填几个数就写几个寄存器，数之间用空格隔开，如 "1 2"</param>
+        private void WriteUShort(StoreArea storeArea, byte slaveId, ushort start, string writeValue)
+        {
+            // values 是 writeValue 里的文字按空格分开后变成的 ushort 数组：文字 "524" 变成只有一项的数组 [524]，文字 "1 2" 变成两项的数组 [1, 2]
+            // 文字不是 0~65535 里的整数时（如 -1、abc），类库会报错“数据转换失败：……”
+            ushort[] values;
+            try
+            {
+                values = UShortLib.GetUShortArrayFromString(writeValue);
+            }
+            catch (Exception ex)//类库报的错存在 ex 里，ex.Message 是报错的文字
+            {
+                // 写入值不是 UShort 能装的数，不发送报文，把类库报错的原因写进日志列表
+                AddLog(1, "写入失败：" + ex.Message);//1 用警告图标
+                return;//结束这个方法
+            }
+            switch (storeArea)//按“存储区”下拉框里选的存储区，决定调哪个写方法
+            {
+                case StoreArea.保持型寄存器4x://选的是“保持型寄存器4x”
+                    // GetByteArrayFromUShortArray 把 [524] 变成 2 个字节 02 0C，每个数 2 个字节，按“大小端”下拉框选的 ABCD 排，高字节 02 在前
+                    // WriteMultipleRegisters 发 01 10 00 00 00 01 02 02 0C A7 35，结果存进 wResult
+                    wResult = this.modbus.WriteMultipleRegisters(start, ByteArrayLib.GetByteArrayFromUShortArray(values, this.dataFormat), slaveId);
+                    break;
+                default://选的是上面没列到的存储区
+                    // 不发命令，直接做一个失败的结果，失败原因就是引号里这句话
+                    wResult = OperateResult.CreateFailResult("暂不支持该存储区");
+                    break;
+            }
+
+            if (wResult.IsSuccess)//写入成功，从站原样发回了请求
+            {
+                AddLog(0, "写入成功");//0 用信息图标
+            }
+            else//写入没成，wResult.Message 是失败原因
+            {
+                AddLog(1, "写入失败：" + wResult.Message);//1 用警告图标
+            }
+        }
+
+        /// <summary>
+        /// 写寄存器（Int）：1 个 Int 数占 2 个寄存器（4 个字节），写入值里填几个数就写 2 倍个寄存器，结果写进日志列表
+        /// 例：从站地址 1、起始地址 0、写入值 524，调用 WriteInt(storeArea, 1, 0, "524")，把从站的 0、1 号两个寄存器写成 524：
+        ///   发 01 10 00 00 00 02 04 00 00 02 0C F2 CA
+        ///      01     从站地址：1 号从站
+        ///      10     功能码：写多个保持型寄存器
+        ///      00 00  要写的是从 0 号寄存器开始（00 是高字节，后面那个 00 是低字节）
+        ///      00 02  要写的寄存器个数：2 个（1 个 Int 数是 4 个字节，正好占 2 个寄存器）
+        ///      04     要写的数据一共 4 个字节
+        ///      00 00  524 这个数 4 个字节里的头 2 个字节（高 16 位），填进 0 号寄存器
+        ///      02 0C  524 这个数 4 个字节里的后 2 个字节（低 16 位），填进 1 号寄存器
+        ///      F2 CA  校验码
+        ///   收 01 10 00 00 00 02 41 C8（从站把请求的前 6 个字节原样发回来，后面 2 个是校验码，表示写好了）
+        ///   日志写“写入成功”
+        /// 写入值填 -100，发的是 01 10 00 00 00 02 04 FF FF FF 9C B2 12，从站的 0、1 号寄存器写成 65535、65436（-100 的 4 个字节 FF FF FF 9C 拆成两半）。
+        /// 写入值填的不是 -2147483648~2147483647 里的整数时（如 99999999999、abc），不发送报文，日志写“写入失败：数据转换失败：……”
+        /// </summary>
+        /// <param name="storeArea">存储区，只支持“保持型寄存器4x”，选别的会在日志里写“写入失败：暂不支持该存储区”</param>
+        /// <param name="slaveId">从站地址，发出去的报文的第 1 个字节，例子里是 01</param>
+        /// <param name="start">要写的第一个寄存器的寄存器号，后面的寄存器号接着它往上数，报文的第 2、3 个字节，例子里是 00 00，即 0 号寄存器</param>
+        /// <param name="writeValue">“写入值”文本框里的文字，是要写成的数，范围是 -2147483648~2147483647，如 "524"。填几个数就写几组寄存器（1 个数占 2 个寄存器），数之间用空格隔开</param>
+        private void WriteInt(StoreArea storeArea, byte slaveId, ushort start, string writeValue)
+        {
+            // values 是 writeValue 里的文字按空格分开后变成的 int 数组：文字 "524" 变成只有一项的数组 [524]，文字 "1 2" 变成两项的数组 [1, 2]
+            // 文字不是 -2147483648~2147483647 里的整数时（如 99999999999、abc），类库会报错“数据转换失败：……”
+            int[] values;
+            try
+            {
+                values = IntLib.GetIntArrayFromString(writeValue);
+            }
+            catch (Exception ex)//类库报的错存在 ex 里，ex.Message 是报错的文字
+            {
+                // 写入值不是 Int 能装的数，不发送报文，把类库报错的原因写进日志列表
+                AddLog(1, "写入失败：" + ex.Message);//1 用警告图标
+                return;//结束这个方法
+            }
+            switch (storeArea)//按“存储区”下拉框里选的存储区，决定调哪个写方法
+            {
+                case StoreArea.保持型寄存器4x://选的是“保持型寄存器4x”
+                    // GetByteArrayFromIntArray 把 [524] 变成 4 个字节 00 00 02 0C，每个数 4 个字节，按“大小端”下拉框选的 ABCD 排，最高字节 00 在前
+                    // WriteMultipleRegisters 发 01 10 00 00 00 02 04 00 00 02 0C F2 CA，结果存进 wResult
+                    wResult = this.modbus.WriteMultipleRegisters(start, ByteArrayLib.GetByteArrayFromIntArray(values, this.dataFormat), slaveId);
+                    break;
+                default://选的是上面没列到的存储区
+                    // 不发命令，直接做一个失败的结果，失败原因就是引号里这句话
+                    wResult = OperateResult.CreateFailResult("暂不支持该存储区");
+                    break;
+            }
+
+            if (wResult.IsSuccess)//写入成功，从站原样发回了请求
+            {
+                AddLog(0, "写入成功");//0 用信息图标
+            }
+            else//写入没成，wResult.Message 是失败原因
+            {
+                AddLog(1, "写入失败：" + wResult.Message);//1 用警告图标
+            }
+        }
+
+        /// <summary>
+        /// 写寄存器（UInt）：1 个 UInt 数占 2 个寄存器（4 个字节），写入值里填几个数就写 2 倍个寄存器，结果写进日志列表
+        /// 例：从站地址 1、起始地址 0、写入值 524，调用 WriteUInt(storeArea, 1, 0, "524")，把从站的 0、1 号两个寄存器写成 524：
+        ///   发 01 10 00 00 00 02 04 00 00 02 0C F2 CA（UInt 和 Int 装的都是 4 个字节，524 的字节一样，只有能填的范围不同）
+        ///      01     从站地址：1 号从站
+        ///      10     功能码：写多个保持型寄存器
+        ///      00 00  要写的是从 0 号寄存器开始（00 是高字节，后面那个 00 是低字节）
+        ///      00 02  要写的寄存器个数：2 个（1 个 UInt 数是 4 个字节，正好占 2 个寄存器）
+        ///      04     要写的数据一共 4 个字节
+        ///      00 00  524 这个数 4 个字节里的头 2 个字节（高 16 位），填进 0 号寄存器
+        ///      02 0C  524 这个数 4 个字节里的后 2 个字节（低 16 位），填进 1 号寄存器
+        ///      F2 CA  校验码
+        ///   收 01 10 00 00 00 02 41 C8（从站把请求的前 6 个字节原样发回来，后面 2 个是校验码，表示写好了）
+        ///   日志写“写入成功”
+        /// 写入值填的不是 0~4294967295 里的整数时（如 -1、abc），不发送报文，日志写“写入失败：数据转换失败：……”
+        /// </summary>
+        /// <param name="storeArea">存储区，只支持“保持型寄存器4x”，选别的会在日志里写“写入失败：暂不支持该存储区”</param>
+        /// <param name="slaveId">从站地址，发出去的报文的第 1 个字节，例子里是 01</param>
+        /// <param name="start">要写的第一个寄存器的寄存器号，后面的寄存器号接着它往上数，报文的第 2、3 个字节，例子里是 00 00，即 0 号寄存器</param>
+        /// <param name="writeValue">“写入值”文本框里的文字，是要写成的数，范围是 0~4294967295，如 "524"。填几个数就写几组寄存器（1 个数占 2 个寄存器），数之间用空格隔开</param>
+        private void WriteUInt(StoreArea storeArea, byte slaveId, ushort start, string writeValue)
+        {
+            // values 是 writeValue 里的文字按空格分开后变成的 uint 数组：文字 "524" 变成只有一项的数组 [524]，文字 "1 2" 变成两项的数组 [1, 2]
+            // 文字不是 0~4294967295 里的整数时（如 -1、abc），类库会报错“数据转换失败：……”
+            uint[] values;
+            try
+            {
+                values = UIntLib.GetUIntArrayFromString(writeValue);
+            }
+            catch (Exception ex)//类库报的错存在 ex 里，ex.Message 是报错的文字
+            {
+                // 写入值不是 UInt 能装的数，不发送报文，把类库报错的原因写进日志列表
+                AddLog(1, "写入失败：" + ex.Message);//1 用警告图标
+                return;//结束这个方法
+            }
+            switch (storeArea)//按“存储区”下拉框里选的存储区，决定调哪个写方法
+            {
+                case StoreArea.保持型寄存器4x://选的是“保持型寄存器4x”
+                    // GetByteArrayFromUIntArray 把 [524] 变成 4 个字节 00 00 02 0C，每个数 4 个字节，按“大小端”下拉框选的 ABCD 排，最高字节 00 在前
+                    // WriteMultipleRegisters 发 01 10 00 00 00 02 04 00 00 02 0C F2 CA，结果存进 wResult
+                    wResult = this.modbus.WriteMultipleRegisters(start, ByteArrayLib.GetByteArrayFromUIntArray(values, this.dataFormat), slaveId);
+                    break;
+                default://选的是上面没列到的存储区
+                    // 不发命令，直接做一个失败的结果，失败原因就是引号里这句话
+                    wResult = OperateResult.CreateFailResult("暂不支持该存储区");
+                    break;
+            }
+
+            if (wResult.IsSuccess)//写入成功，从站原样发回了请求
+            {
+                AddLog(0, "写入成功");//0 用信息图标
+            }
+            else//写入没成，wResult.Message 是失败原因
+            {
+                AddLog(1, "写入失败：" + wResult.Message);//1 用警告图标
+            }
+        }
+
+        /// <summary>
+        /// 写寄存器（Float）：1 个 Float 数占 2 个寄存器（4 个字节），写入值里填几个数就写 2 倍个寄存器，结果写进日志列表
+        /// 例：从站地址 1、起始地址 0、写入值 524，调用 WriteFloat(storeArea, 1, 0, "524")，把从站的 0、1 号两个寄存器写成 524.0：
+        ///   发 01 10 00 00 00 02 04 44 03 00 00 17 5F
+        ///      01     从站地址：1 号从站
+        ///      10     功能码：写多个保持型寄存器
+        ///      00 00  要写的是从 0 号寄存器开始（00 是高字节，后面那个 00 是低字节）
+        ///      00 02  要写的寄存器个数：2 个（1 个 Float 数是 4 个字节，正好占 2 个寄存器）
+        ///      04     要写的数据一共 4 个字节
+        ///      44 03  524.0 这个数按 Float 的规矩变成的 4 个字节里的头 2 个，填进 0 号寄存器
+        ///      00 00  524.0 这个数 4 个字节里的后 2 个，填进 1 号寄存器
+        ///      17 DD  校验码
+        ///   收 01 10 00 00 00 02 41 C8（从站把请求的前 6 个字节原样发回来，后面 2 个是校验码，表示写好了）
+        ///   日志写“写入成功”
+        /// 写入值填的不是数时（如 abc），不发送报文，日志写“写入失败：数据转换失败：……”
+        /// </summary>
+        /// <param name="storeArea">存储区，只支持“保持型寄存器4x”，选别的会在日志里写“写入失败：暂不支持该存储区”</param>
+        /// <param name="slaveId">从站地址，发出去的报文的第 1 个字节，例子里是 01</param>
+        /// <param name="start">要写的第一个寄存器的寄存器号，后面的寄存器号接着它往上数，报文的第 2、3 个字节，例子里是 00 00，即 0 号寄存器</param>
+        /// <param name="writeValue">“写入值”文本框里的文字，是要写成的数，可以带小数，如 "524"。填几个数就写几组寄存器（1 个数占 2 个寄存器），数之间用空格隔开</param>
+        private void WriteFloat(StoreArea storeArea, byte slaveId, ushort start, string writeValue)
+        {
+            // values 是 writeValue 里的文字按空格分开后变成的 float 数组：文字 "524" 变成只有一项的数组 [524]，文字 "1.1 2.2" 变成两项的数组 [1.1, 2.2]
+            // 文字不是数时（如 abc），类库会报错“数据转换失败：……”
+            float[] values;
+            try
+            {
+                values = FloatLib.GetFloatArrayFromString(writeValue);
+            }
+            catch (Exception ex)//类库报的错存在 ex 里，ex.Message 是报错的文字
+            {
+                // 写入值不是 Float 能装的数，不发送报文，把类库报错的原因写进日志列表
+                AddLog(1, "写入失败：" + ex.Message);//1 用警告图标
+                return;//结束这个方法
+            }
+            switch (storeArea)//按“存储区”下拉框里选的存储区，决定调哪个写方法
+            {
+                case StoreArea.保持型寄存器4x://选的是“保持型寄存器4x”
+                    // GetByteArrayFromFloatArray 把 [524] 变成 4 个字节 44 03 00 00，每个数 4 个字节，按“大小端”下拉框选的 ABCD 排，最高字节 44 在前
+                    // WriteMultipleRegisters 发 01 10 00 00 00 02 04 44 03 00 00 17 5F，结果存进 wResult
+                    wResult = this.modbus.WriteMultipleRegisters(start, ByteArrayLib.GetByteArrayFromFloatArray(values, this.dataFormat), slaveId);
                     break;
                 default://选的是上面没列到的存储区
                     // 不发命令，直接做一个失败的结果，失败原因就是引号里这句话
