@@ -131,6 +131,11 @@
   - ⚠️ 超时提示文案：老师敲这行时被智能提示弹窗挡住、敲完立刻折叠了方法，视频全程没露出；按老师口述（"规定时间内没有连接上"）定为 `"连接超时"`，代码处有 ⚠️ 注释，文案不影响逻辑。
   - ⚠️ `using System.Net;`：帧里没拍到 using 区最终态，但 `IPAddress` 必须要这个命名空间，已加上。
   - 实测（PowerShell 加载 DLL 真调 `Connect`）：连 127.0.0.1:1503（无服务）→ 2005ms 失败"连接超时"；连 10.255.255.1:1503（静默丢包）→ 2000ms 失败"连接超时"；连本机临时 TcpListener → 0ms 成功、服务器侧确认收到连接；未连接先 `DisConnect()` 不抛异常（null 保护生效）。注意本机 loopback 拒绝也没走 ③ 异常分支，而是 Wait 挂满 2 秒放行走 ④ 超时分支——③ 只在 IP 格式非法这类"立刻能判定"的错误时触发。MSBuild 全解决方案 0 错误 0 警告。
+- ✅ 7.2 SendAndReceive通用方法（`TCPBase.cs` 新增 `SendAndReceive(byte[] request)` 返回 `OperateResult<byte[]>`，骨架抄自 SerialBase 的 RTU 版再四处适配：`BytesToRead`→`Available`、`serialPort.Read`→`GetStream().Read`、总时长判定用 `MaxWaitTime`、循环里没有 Sleep 直接 continue）：加锁 `simpleHybirdLock.Enter()` → try{ 发请求 → 记时刻 → while 循环{有 `Available` 全捞进 MemoryStream；没数据时三选一：超 2000ms 返回"请求超时" / 读到过数据再读不到 break（收完了）/ 否则 continue} → `ToArray` 返回成功}；catch 返回 `ex.Message`；finally `Leave()` 解锁。新增字段 `simpleHybirdLock`（SimpleHybirdLock，Helper 文件夹里现成的）。详见笔记《7.2 SendAndReceive通用方法》。
+  - ⚠️ `using System.IO;`：MemoryStream 必须要它，VS 自动补全帧里拍不到，已加（同 7.1 的 System.Net 情形）。
+  - ⚠️ 视频里老师先把结尾写成 `CreateSuccessResult(request)`（把自己发的请求当结果返回，与 3.2 同款笔误），随即口述"要返回 response"并改正——最终版正确，工程跟最终版。
+  - ⚠️ finally 块写完没滚进镜头：按老师口述（"try 后面加 finally，不管正常还是异常最后都要解锁"）写成 `simpleHybirdLock.Leave();`。
+  - 实测（Python 起回显服务器 1503 / 只收不回 1504，PowerShell 加载 DLL 真调）：未连接先调 → 失败"未将对象引用设置到对象的实例。"（catch 生效）；连 1503 发 12 字节 FC03 请求 → 2ms 原样收回 12 字节；连 1504 只收不回 → 2000ms 返回"请求超时"（MaxWaitTime 生效）；同一条连接连发 3 次 → 全部成功（finally 解锁生效，无死锁）。MSBuild 0 错误 0 警告。
 
 ## 与视频的五处不同（故意改的，代码逻辑没变）
 

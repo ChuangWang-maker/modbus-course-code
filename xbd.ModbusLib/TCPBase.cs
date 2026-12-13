@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;                //⚠️ 7.2 的 MemoryStream 在这个命名空间（VS 自动补全，帧里没拍到最终 using 区）
 using System.Linq;
 using System.Net;               //⚠️ IPAddress 在这个命名空间里（视频靠 VS 自动补全，帧里没拍到最终 using 区；少了这行 IPAddress 编译不过）
 using System.Net.Sockets;
@@ -35,6 +36,10 @@ namespace xbd.ModbusLib
         /// 最大等待时间
         /// </summary>
         public int MaxWaitTime { get; set; } = 2000;    //学习注：默认 2000ms——7.2 的 SendAndReceive 用：收应答可能一次收不完，多收几次，总共最多等 2 秒
+
+        //锁对象
+        //学习注：SimpleHybirdLock 来自课程资料（Helper\SimpleHybirdLock.cs）——Enter/Leave 夹住整个收发过程，防止两个线程同时收发把应答串位
+        private SimpleHybirdLock simpleHybirdLock = new SimpleHybirdLock();
 
         /// <summary>
         /// 建立连接
@@ -85,6 +90,83 @@ namespace xbd.ModbusLib
             if (this.tcpClient!=null)
             {
                 this.tcpClient.Close();
+            }
+        }
+
+        /// <summary>
+        /// 发送并接收方法
+        /// </summary>
+        /// <param name="request"></param>
+        /// <returns></returns>
+        public OperateResult<byte[]> SendAndReceive(byte[] request)
+        {
+            //① 进锁：同一时刻只允许一个线程做"发送+接收"（对标 SerialBase 的收发锁）
+            simpleHybirdLock.Enter();
+
+            MemoryStream memoryStream = new MemoryStream();
+
+            //try 包住全部收发动作：中途出任何异常都会跳到 ⑨ 返回失败，不会崩程序
+            try
+            {
+                //② 发送请求：TcpClient 本身没有发数据的方法，要先 GetStream() 拿到网络流（NetworkStream），再用 Write 写出去
+                this.tcpClient.GetStream().Write(request, 0, request.Length);   //参数依次:发哪个数组/从数组第几个字节开始(0=从头)/发几个——整条 request 原样发出
+
+                //③ 记下发送时刻——后面算"总共等了多久"全靠它
+                DateTime start = DateTime.Now;
+
+                byte[] buffer = new byte[1024];     //学习注：1024 字节的临时数组——每轮从网络读出的字节先放这里
+
+                //【前置知识】TCP 会把应答拆成小段、分几次送达——任何一次 Read 都只能读到"此刻已到达的"，所以收一条应答必须循环着收
+                //收应答循环：Available>0 就 Read 进 buffer、再追加进 memoryStream；没数据时三选一——超 2 秒放弃 / 收完了跳出 / 继续等（④~⑦ 都在这圈里跑）
+                while (true)
+                {
+                    //④ Available = 对方的应答已经到了几个字节——大于 0 就用 Read 读进 buffer
+                    if (this.tcpClient.Available > 0)
+                    {
+                        int count = this.tcpClient.GetStream().Read(buffer, 0, this.tcpClient.Available);   //参数依次:装进哪个数组(buffer)/从 buffer 第几个字节开始/最多读几个;返回值count=实际读到几个
+
+                        memoryStream.Write(buffer, 0, count);   //参数依次:写到哪个流(memoryStream)/从 buffer 第几个字节开始取/取几个——把 buffer 里前 count 个真数据追加进 memoryStream
+                    }
+                    else
+                    {
+                        //判断是否超时
+                        //⑤ 没数据可读——先查总时长：离发送已超过 MaxWaitTime(2秒) 就放弃，返回"请求超时"
+                        if ((DateTime.Now - start).TotalMilliseconds > this.MaxWaitTime)
+                        {
+                            memoryStream.Dispose();
+                            return OperateResult.CreateFailResult<byte[]>("请求超时");   //参数=失败原因文字
+                        }
+                        //读取完了
+                        //⑥ 之前读到过数据（Length>0）、这一轮又读不到了 → 应答接收完毕，跳出循环
+                        else if (memoryStream.Length > 0)
+                        {
+                            break;
+                        }
+                        //继续读取
+                        //⑦ 一次都没读到、也没超时 → 接着回去查（注意：这里没有 Sleep，是紧循环空转）
+                        else
+                        {
+                            continue;
+                        }
+                    }
+                }
+
+                //⑧ 把攒下来的字节变成应答数组，释放内存流，返回成功
+                byte[] response = memoryStream.ToArray();
+
+                memoryStream.Dispose();
+
+                return OperateResult.CreateSuccessResult(response);   //参数=要带回给调用者的结果(应答数组)
+            }
+            catch (Exception ex)
+            {
+                //⑨ 发送或接收途中抛异常（连接被断开等）→ 异常信息装进失败结果返回
+                return OperateResult.CreateFailResult<byte[]>(ex.Message);   //参数=失败原因文字(异常信息)
+            }
+            finally
+            {
+                //⑩ 不管成功失败都要解锁
+                simpleHybirdLock.Leave();
             }
         }
     }
