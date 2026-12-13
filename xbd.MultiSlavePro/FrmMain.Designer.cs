@@ -313,6 +313,9 @@ namespace xbd.MultiSlavePro
             this.Name = "FrmMain";
             this.StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen;
             this.Text = "Modbus——一主多从项目案例";
+            this.Controls.Add(this.gb_Slave1);
+            this.Controls.Add(this.gb_Slave2);
+            this.Controls.Add(this.gb_Slave3);
             this.gb_Slave1.ResumeLayout(false);
             this.gb_Slave1.PerformLayout();
             this.gb_Slave2.ResumeLayout(false);
