@@ -118,6 +118,7 @@
   - csproj 加了 xbd.ModbusLib、xbd.DataConvertLib 两个 ProjectReference（老师视频里加的引用）。
   - **与视频两处不同**：①串口名写成 `"COM30"`（老师电脑是 COM3，这台机器虚拟串口对是 COM30↔COM31，代码处有 ⚠️ 注释）；②补了 `cts = new CancellationTokenSource();`——视频没拍到这行，没有它 cts 是 null、循环一跑就崩，代码处有 ⚠️ 注释。
   - 实测：COM31 用 Python 临时模拟三台从站（1 号回 5 个线圈、2 号回湿度 340/温度 259、10 号回 4 个浮点），COM30 上程序轮询，从站侧日志每轮打出 `addr=1 → addr=2 → addr=10` 全部应答成功，连跑多轮无报错；测完从站脚本和程序都已关闭。
+  - ⚠️ 交付后修复（提交 `404dc8d`）：Designer 初版漏了 `this.Controls.Add(this.gb_Slave1/2/3)` 三行，窗体上什么都不显示（设计器和运行都是空白）；补上后已验证界面正常。
 
 ## 与视频的五处不同（故意改的，代码逻辑没变）
 
