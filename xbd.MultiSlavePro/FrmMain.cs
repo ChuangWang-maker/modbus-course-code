@@ -98,5 +98,32 @@ namespace xbd.MultiSlavePro
         private ModbusRTU modbus = new ModbusRTU();//和主程序同一个通信类，一条串口线挂三个从站，共用这一个对象
 
         private CancellationTokenSource cts;//轮询的停止开关，IsCancellationRequested 为 true 时 while 结束（本课没做停止按钮，先占位）
+
+        /// <summary>
+        /// 5 盏灯共用的点击事件：点哪盏灯，就把那路灯圈写成相反的状态（绿的写成 0、红的写成 1）。
+        /// 例：点 0 号灯（现在是红色），发出 01 05 00 00 FF 00 8C 3A，把 1 号从站的 0 号线圈写成 true，从站原样返回这条报文，灯下一轮轮询变绿
+        /// </summary>
+        /// <param name="sender">被点的那个控件，5 盏灯都走这一个方法，用它的 Tag 区分是第几路</param>
+        /// <param name="e">事件自带的参数，这里用不到</param>
+        private void Common_Label_Click(object sender, EventArgs e)
+        {
+            //sender 就是"谁被点了"。is 的写法一步做两件事：判断它是不是 Label，是的话顺便把它转成 Label 类型的 label 变量
+            if (sender is Label label)
+            {
+                //Tag 有值才往下走：5 盏灯的 Tag 是 "0"~"4"，窗体上其他没有 Tag 的 Label 点了不响应
+                if (label.Tag != null && label.Tag.ToString().Length > 0)
+                {
+                    //把 Tag 里的 "0"~"4" 变成数字，就是要写的线圈号（写报文里的 00 00~00 04）
+                    ushort address = Convert.ToUInt16(label.Tag.ToString());
+
+                    //现在绿（Lime）说明线圈已是 1，这次写 false；是红就写 true——点一下翻一次
+                    bool value = label.BackColor == Color.Lime ? false : true;
+                    //老师注释掉的等价写法：bool value = label.BackColor != Color.Lime;
+
+                    //写单个线圈：线圈号、要写的值、最后这个 1 是从站地址
+                    modbus.WriteSingleCoil(address, value, 1);
+                }
+            }
+        }
     }
 }

@@ -119,6 +119,9 @@
   - **与视频两处不同**：①串口名写成 `"COM30"`（老师电脑是 COM3，这台机器虚拟串口对是 COM30↔COM31，代码处有 ⚠️ 注释）；②补了 `cts = new CancellationTokenSource();`——视频没拍到这行，没有它 cts 是 null、循环一跑就崩，代码处有 ⚠️ 注释。
   - 实测：COM31 用 Python 临时模拟三台从站（1 号回 5 个线圈、2 号回湿度 340/温度 259、10 号回 4 个浮点），COM30 上程序轮询，从站侧日志每轮打出 `addr=1 → addr=2 → addr=10` 全部应答成功，连跑多轮无报错；测完从站脚本和程序都已关闭。
   - ⚠️ 交付后修复（提交 `404dc8d`）：Designer 初版漏了 `this.Controls.Add(this.gb_Slave1/2/3)` 三行，窗体上什么都不显示（设计器和运行都是空白）；补上后已验证界面正常。
+- ✅ 5.8 C#实现多从站数据写入（`xbd.MultiSlavePro`）：给 5 盏灯挂**公共 Click 事件 `Common_Label_Click`**（Designer 里每个灯一行 `Click += new EventHandler(...)`）——`sender is Label label` 拿到被点的灯，Tag（"0"~"4"）转 `Convert.ToUInt16` 当线圈号，按当前颜色定写 0/1（`BackColor == Color.Lime ? false : true`），调 `modbus.WriteSingleCoil(线圈号, 值, 1)` 发写线圈报文（功能码 05）。写完不直接改颜色，等下一轮轮询读回来灯才变。
+  - 与视频一处不同：串口名 COM30（同 5.7）。老师中途把 `Convert.ToInt32` 改成 `ToUInt16` 配 `ushort` 参数，代码跟最终版。
+  - 实测：COM31 模拟从站 + 自动化鼠标点灯，从站日志收到 `WRITE addr=1 coil=N -> ON/OFF, echoed`（FC05 原样回显），下一轮 FC01 读回 `[F,F,F,T,T]` 对应灯 3、4 变绿，与截图核对一致；测完清理。
 
 ## 与视频的五处不同（故意改的，代码逻辑没变）
 

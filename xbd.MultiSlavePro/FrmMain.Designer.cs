@@ -82,6 +82,7 @@ namespace xbd.MultiSlavePro
             this.label1.Size = new System.Drawing.Size(47, 33);
             this.label1.TabIndex = 0;
             this.label1.Tag = "0";
+            this.label1.Click += new System.EventHandler(this.Common_Label_Click);
             this.label2.BackColor = System.Drawing.Color.Red;
             this.label2.BorderStyle = System.Windows.Forms.BorderStyle.FixedSingle;
             this.label2.Location = new System.Drawing.Point(110, 28);
@@ -89,6 +90,7 @@ namespace xbd.MultiSlavePro
             this.label2.Size = new System.Drawing.Size(47, 33);
             this.label2.TabIndex = 1;
             this.label2.Tag = "1";
+            this.label2.Click += new System.EventHandler(this.Common_Label_Click);
             this.label3.BackColor = System.Drawing.Color.Red;
             this.label3.BorderStyle = System.Windows.Forms.BorderStyle.FixedSingle;
             this.label3.Location = new System.Drawing.Point(180, 28);
@@ -96,6 +98,7 @@ namespace xbd.MultiSlavePro
             this.label3.Size = new System.Drawing.Size(47, 33);
             this.label3.TabIndex = 2;
             this.label3.Tag = "2";
+            this.label3.Click += new System.EventHandler(this.Common_Label_Click);
             this.label4.BackColor = System.Drawing.Color.Red;
             this.label4.BorderStyle = System.Windows.Forms.BorderStyle.FixedSingle;
             this.label4.Location = new System.Drawing.Point(250, 28);
@@ -103,6 +106,7 @@ namespace xbd.MultiSlavePro
             this.label4.Size = new System.Drawing.Size(47, 33);
             this.label4.TabIndex = 3;
             this.label4.Tag = "3";
+            this.label4.Click += new System.EventHandler(this.Common_Label_Click);
             this.label5.BackColor = System.Drawing.Color.Red;
             this.label5.BorderStyle = System.Windows.Forms.BorderStyle.FixedSingle;
             this.label5.Location = new System.Drawing.Point(320, 28);
@@ -110,6 +114,7 @@ namespace xbd.MultiSlavePro
             this.label5.Size = new System.Drawing.Size(47, 33);
             this.label5.TabIndex = 4;
             this.label5.Tag = "4";
+            this.label5.Click += new System.EventHandler(this.Common_Label_Click);
             //
             // gb_Slave2：从站2 温湿度变送器
             //
