@@ -122,6 +122,7 @@
 - ✅ 5.8 C#实现多从站数据写入（`xbd.MultiSlavePro`）：给 5 盏灯挂**公共 Click 事件 `Common_Label_Click`**（Designer 里每个灯一行 `Click += new EventHandler(...)`）——`sender is Label label` 拿到被点的灯，Tag（"0"~"4"）转 `Convert.ToUInt16` 当线圈号，按当前颜色定写 0/1（`BackColor == Color.Lime ? false : true`），调 `modbus.WriteSingleCoil(线圈号, 值, 1)` 发写线圈报文（功能码 05）。写完不直接改颜色，等下一轮轮询读回来灯才变。
   - 与视频一处不同：串口名 COM30（同 5.7）。老师中途把 `Convert.ToInt32` 改成 `ToUInt16` 配 `ushort` 参数，代码跟最终版。
   - 实测：COM31 模拟从站 + 自动化鼠标点灯，从站日志收到 `WRITE addr=1 coil=N -> ON/OFF, echoed`（FC05 原样回显），下一轮 FC01 读回 `[F,F,F,T,T]` 对应灯 3、4 变绿，与截图核对一致；测完清理。
+- ✅ 5.9 ModbusSlave仿真多从站：**纯软件演示课，代码无改动**。老师用 Modbus Slave 开三个窗口仿真 1/2/10 号从站（COM19↔COM20；本机用 COM30↔COM31 的 Python 脚本等价），演示了浮点要选对 Display 里的字节顺序、以及 Setup → Communication... 报文日志排障。详见笔记《5.9 ModbusSlave仿真多从站》。**第 5 章至此完结。**
 
 ## 与视频的五处不同（故意改的，代码逻辑没变）
 
