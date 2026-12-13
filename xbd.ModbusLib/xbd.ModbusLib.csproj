@@ -41,6 +41,7 @@
     <Reference Include="System.Xml" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="TCPBase.cs" />
     <Compile Include="Base\SerialBase.cs" />
     <Compile Include="Helper\SimpleHybirdLock.cs" />
     <Compile Include="Interface\IModbusRW.cs" />
