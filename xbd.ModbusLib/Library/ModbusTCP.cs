@@ -24,7 +24,7 @@ namespace xbd.ModbusLib
     //TCP 通信类：继承 TCPBase（白得 Connect/DisConnect/SendAndReceive），实现 IModbusRW（承诺写满 8 个方法）
     //和 ModbusRTU 的差别：这一章改用"封装式"写法——拼接、验证、解析各抽成一个 private 通用方法，
     //8 个功能码方法只负责"拼→发收→验→析"五步串联，重复代码比 RTU 版少一大截。
-    //7.3~7.8 填完 4 个读方法 + 05/06/0F/10 四个写方法，剩 写位 1 个桩留给 7.9。
+    //7.3~7.9 填完 4 个读方法 + 05/06/0F/10 四个写方法 + WriteRegisterBit（写位，非接口功能码），9 个方法全部就位。
     public class ModbusTCP : TCPBase, IModbusRW
     {
         //默认的单元标识符：TCP 报文里叫"单元标识符"，作用和 RTU 的从站地址一样。
@@ -466,6 +466,118 @@ namespace xbd.ModbusLib
         }
 
         #endregion 写入多个输出寄存器
+
+        #region 写入寄存器位方法
+
+        /// <summary>
+        /// 写寄存器里的某一位（出自 7.9，从 ModbusRTU 原样复制——两个类实现同一接口、方法名和参数完全一致，内部调用的
+        /// ReadHoldingRegisters / WriteSingleRegister 在两边都存在，所以复制过来不用做任何处理）。
+        /// 不在 IModbusRW 接口里，也不对应任何功能码：读（03）→ 改那一位 → 写（06），address 写成"寄存器.位"。
+        /// </summary>
+        // =====================================================================================
+        // 例：1 号从站的寄存器 5 现在的值是 12 34，调用 WriteRegisterBit("5.3", true)，把第 3 位写成 1。
+        //     这个方法一共发两条报文：先读出寄存器现在的值，改好那一位，再写回去。
+        //
+        // ① 第一条：读寄存器 5 现在的值（TCP 帧，无 CRC）
+        //     00 01  事务标识符（第 1 次调用从 0001 起）
+        //     00 00  协议类型，恒 0000
+        //     00 06  长度字段：6（单元标识符之后共 6 字节）
+        //     01     单元标识符，就是参数 slaveId
+        //     03     功能码：读寄存器
+        //     00 05  要读的是 5 号寄存器，就是 address 里点号前面的 "5"
+        //     00 01  要读的寄存器个数：1 个
+        //     ——整条：00 01 00 00 00 06 01 03 00 05 00 01（12 字节）
+        //
+        //    从站回：00 01 00 00 00 07 01 03 02 12 34（11 字节）
+        //     00 07  长度字段：7
+        //     02     后面的数据有 2 个字节
+        //     12 34  寄存器 5 现在的值，代码里就是 rResult.Content
+        //
+        // ② 改寄存器 5 的值 12 34 的第 3 位（isLittleEndian 用默认的 true）。
+        //    寄存器值是 16 位，从最右边开始编号，第 0 位到第 15 位：
+        //             1    2    3    4
+        //          0001 0010 0011 0100
+        //    第 0~7 位在 34 里，第 8~15 位在 12 里，所以第 3 位在 34 里，只改 34，12 不动。
+        //     34 = 0011 0100，从右往左数第 3 位是 0，改成 1 之后 3C = 0011 1100
+        //    改完的值是 12 3C，代码里就是 wData
+        //
+        // ③ 第二条：把改好的值写回寄存器 5（06 报文）
+        //     00 01 00 00 00 06 01 06 00 05 12 3C（12 字节），从站原样返回这一条，方法返回成功。
+        //     寄存器 5 的值从 12 34（4660）变成 12 3C（4676）。
+        // =====================================================================================
+        // ⚠️ 跟最终版的连锁坑（和 7.4 的 ⚠️ 同源，8.x 测试课验证修正）：
+        //   本方法指望 ReadHoldingRegisters 交回原始 2 字节（12 34），RTU 版确实是——但 TCP 版的 03 读按老师最终版
+        //   传了 isBit=true（按位拆），1 个寄存器会交回 16 个"每位一个字节"。于是 wData 是 16 字节，最后
+        //   WriteSingleRegister 的参数校验（长度必须是 2）必然拦下"写入字节的长度必须是2"。在 8.x 修正 7.4 的
+        //   isBit 之前，这个方法在 TCP 类里到不了写那一步。
+        /// <param name="address">寄存器号和位序号，如 "5.3"：5 是寄存器号（读报文里的 00 05），3 是位序号（0~15）</param>
+        /// <param name="value">这一位写成 1（true）还是 0（false），上例的 true 把 34 变成了 3C</param>
+        /// <param name="isLittleEndian">true（默认）：位序号 0~7 在第 2 个字节（上例改的是 34），8~15 在第 1 个字节，Modbus 标准用这种；false：相反，0~7 在第 1 个字节。参数名的意思和实际效果是反的，拿不准就用默认的 true</param>
+        /// <param name="slaveId">从站地址，就是报文里的单元标识符</param>
+        public OperateResult WriteRegisterBit(string address, bool value, bool isLittleEndian = true, byte slaveId = 1)
+        {
+            //address的格式必须是0.10
+
+            //地址里要有一个且只有一个 "."（"0.10" 这种写法）
+            if (address.Contains(".") && address.Split('.').Length == 2)
+            {
+                //按 "." 拆成两段："5.3" 拆成 info[0] = "5"（寄存器号）、info[1] = "3"（位序号）
+                string[] info = address.Split('.');   //info = 点号前后两段文字
+
+                //两段都要能变成数字（比如 "a.3" 的 "a" 变不成，走下面的 else 返回失败）
+                if (ushort.TryParse(info[0], out ushort start) && ushort.TryParse(info[1], out ushort index))   //start = 寄存器号 / index = 位序号
+                {
+                    //位序号要在 0~15（一个寄存器就 16 位）
+                    if (index >= 0 && index <= 15)
+                    {
+                        //先读取寄存器的值：发 00 01 00 00 00 06 01 03 00 05 00 01，收 …… 01 03 02 12 34
+                        //参数依次:寄存器号（address 点号前的数）/读 1 个/从站地址
+                        var rResult = this.ReadHoldingRegisters(start, 1, slaveId);   //rResult = 读结果：Content 是寄存器现在的值
+                        if (rResult.IsSuccess)
+                        {
+                            //再做转换：改那一位
+                            byte[] wData = rResult.Content;   //wData = 寄存器现在的值（打算改完拿去写回）
+
+                            //两个字节谁装位 0~7，由 isLittleEndian 定：true 按 Modbus 标准（低字节在后），false 相反
+                            //SetbitValue 参数依次:原字节/字节内的位号（index % 8）/这位写 1 还是 0
+                            if (isLittleEndian)
+                            {
+                                int byteIndex = index < 8 ? 1 : 0;   //byteIndex = 该位所在的字节下标（位 0~7 → 第 2 个字节）
+                                wData[byteIndex] = ByteLib.SetbitValue(wData[byteIndex], index % 8, value);
+                            }
+                            else
+                            {
+                                int byteIndex = index < 8 ? 0 : 1;   //byteIndex = 位 0~7 → 第 1 个字节（和 true 相反）
+                                wData[byteIndex] = ByteLib.SetbitValue(wData[byteIndex], index % 8, value);
+                            }
+
+                            //最后写入：发 00 01 00 00 00 06 01 06 00 05 12 3C，06 的应答是回显，直接返回写的结果
+                            //参数依次:寄存器号/改好的值/从站地址
+                            return this.WriteSingleRegister(start, wData, slaveId);
+                        }
+                        else
+                        {
+                            //没读到寄存器，返回读的结果，不写
+                            return rResult;
+                        }
+                    }
+                    else
+                    {
+                        return OperateResult.CreateFailResult("位偏移索引必须在0-15之间");
+                    }
+                }
+                else
+                {
+                    return OperateResult.CreateFailResult("地址格式X.Y必须是有效的整数");
+                }
+            }
+            else
+            {
+                return OperateResult.CreateFailResult("地址格式必须为X.Y");
+            }
+        }
+
+        #endregion 写入寄存器位方法
 
         //私有字段区：下面 3 个辅助成员只给本类的方法用
         //锁对象：TransactionId 每次取值都自增，多线程同时取会数乱，锁保证一次只让一个线程动它
