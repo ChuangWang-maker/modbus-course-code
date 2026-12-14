@@ -46,6 +46,7 @@
     <Compile Include="Helper\SimpleHybirdLock.cs" />
     <Compile Include="Interface\IModbusRW.cs" />
     <Compile Include="Library\ModbusRTU.cs" />
+    <Compile Include="Library\ModbusTCP.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
   </ItemGroup>
   <ItemGroup>
