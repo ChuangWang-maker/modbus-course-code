@@ -24,7 +24,7 @@ namespace xbd.ModbusLib
     //TCP 通信类：继承 TCPBase（白得 Connect/DisConnect/SendAndReceive），实现 IModbusRW（承诺写满 8 个方法）
     //和 ModbusRTU 的差别：这一章改用"封装式"写法——拼接、验证、解析各抽成一个 private 通用方法，
     //8 个功能码方法只负责"拼→发收→验→析"五步串联，重复代码比 RTU 版少一大截。
-    //7.3~7.7 填完 4 个读方法 + 05/06/0F 三个写方法，剩 10/写位 2 个桩留给 7.8/7.9。
+    //7.3~7.8 填完 4 个读方法 + 05/06/0F/10 四个写方法，剩 写位 1 个桩留给 7.9。
     public class ModbusTCP : TCPBase, IModbusRW
     {
         //默认的单元标识符：TCP 报文里叫"单元标识符"，作用和 RTU 的从站地址一样。
@@ -396,13 +396,76 @@ namespace xbd.ModbusLib
 
         #endregion 写入多个输出线圈
 
+        #region 写入多个输出寄存器
+
         /// <summary>
-        /// 10 写多个寄存器——桩方法，7.8 填
+        /// 10 写多个寄存器（出自 7.8）——不带从站地址的重载：用 SlaveId 属性里的默认值
+        /// </summary>
+        public OperateResult WriteMultipleRegisters(ushort start, byte[] values)
+        {
+            return WriteMultipleRegisters(start, values, SlaveId);
+        }
+
+        /// <summary>
+        /// 10 写多个寄存器（出自 7.8）——value 直接是拼好的字节（没有 0F 那步打包）；应答和 0F 同款不是完整回显，第五步用"应答预演"来比较
         /// </summary>
         public OperateResult WriteMultipleRegisters(ushort start, byte[] values, byte slaveId = 1)
         {
-            throw new NotImplementedException();
+            //入参保险：寄存器值天生"每个 2 字节"，所以字节得成对——null/空、奇数字节都直接拦下
+            if (values == null || values.Length == 0)
+            {
+                return OperateResult.CreateFailResult("写入字节数组不能为空");
+            }
+
+            if (values.Length % 2 != 0)
+            {
+                return OperateResult.CreateFailResult("写入字节数组必须为偶数");
+            }
+
+            //第一步：拼接报文
+            //参数依次:起始地址/写入值（每个寄存器 2 字节，直接给拼好的字节）/从站地址/功能码
+            //coilLength 不传（用默认值 0）：数量自动 = value.Length / 2，不用手填
+            byte[] sendCommand = BuildWriteMessageFrame(start, values, slaveId, FunctionCode.WriteMultipleRegisters);   //sendCommand = 拼好的请求报文（12 + 字节计数 1 + 数据 N）
+
+            //第二步：发送报文
+            //第三步：接收报文
+            var result = SendAndReceive(sendCommand);   //result = 发收管道的最终结果：IsSuccess 成没成 / Message 错误话 / Content 收到的应答字节
+
+            if (result.IsSuccess)
+            {
+                //第四步：验证报文
+                //isRead 传 false：10 应答固定 12 字节（和 05/06/0F 一样，没有字节计数和数据段）
+                var receive = CheckResponse(result.Content, slaveId, false);   //receive = 验证结果：IsSuccess 过没过 / Message 失败原因
+
+                if (receive.IsSuccess)
+                {
+                    //第五步：比较发送与返回报文
+                    //【前置知识】和 0F 一个道理：10 的应答只回显请求的前 12 字节（单元标识符+功能码+起始+数量），长度字段固定 0006——
+                    //拿请求的前 12 字节裁一份，把长度字段（下标 4~5）改成 00 06，造出"应答该长的样子"再逐字节比较
+                    byte[] reqdata = sendCommand.Take(12).ToArray();   //reqdata = 请求的前 12 字节
+
+                    reqdata[4] = 0x00;   //长度字段高字节：应答里恒为 0
+                    reqdata[5] = 0x06;   //长度字段低字节：应答是 6（请求是 7 + 数据字节数，比应答大）——预演要改的就是这个
+
+                    bool compare = ByteArrayLib.GetByteArrayEquals(result.Content, reqdata);   //compare = 应答和预演是否逐字节相同
+
+                    //三元运算符：compare 为 true 返回成功；否则失败——失败信息把收到的报文 hex 附上
+                    return compare ? OperateResult.CreateSuccessResult() : OperateResult.CreateFailResult("返回报文不正确，" + BitConverter.ToString(result.Content));
+                }
+                else
+                {
+                    //验证没过：返回类型是非泛型 OperateResult（写方法只报成没成），只搬错误信息
+                    return OperateResult.CreateFailResult(receive.Message);
+                }
+            }
+            else
+            {
+                //发送接收本身没成（比如"请求超时"）：只搬错误信息
+                return OperateResult.CreateFailResult(result.Message);
+            }
         }
+
+        #endregion 写入多个输出寄存器
 
         //私有字段区：下面 3 个辅助成员只给本类的方法用
         //锁对象：TransactionId 每次取值都自增，多线程同时取会数乱，锁保证一次只让一个线程动它
