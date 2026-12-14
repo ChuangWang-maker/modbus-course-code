@@ -74,7 +74,7 @@ namespace xbd.ModbusPro
             if (result.IsSuccess)//连接成功
             {
                 isConnected = true;//记下现在是连着的
-                AddLog(0, "ModbusTCP连接成功");//0 用信息图标
+                AddLog(0, "ModbusTCP建立连接成功");//0 用信息图标（8.3 实拍终态文案）
             }
             else//连接没成，result.Message 是失败原因（一般是 IP 或端口号不对）
             {
