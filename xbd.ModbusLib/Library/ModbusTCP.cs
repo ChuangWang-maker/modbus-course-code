@@ -24,7 +24,7 @@ namespace xbd.ModbusLib
     //TCP 通信类：继承 TCPBase（白得 Connect/DisConnect/SendAndReceive），实现 IModbusRW（承诺写满 8 个方法）
     //和 ModbusRTU 的差别：这一章改用"封装式"写法——拼接、验证、解析各抽成一个 private 通用方法，
     //8 个功能码方法只负责"拼→发收→验→析"五步串联，重复代码比 RTU 版少一大截。
-    //7.3 只填了读线圈的 4 个方法里前 2 个（ReadCoils/ReadInputs），寄存器和写方法的桩留给 7.4~7.9。
+    //7.3/7.4 填完了 4 个读方法（ReadCoils/ReadInputs/ReadHoldingRegisters/ReadInputRegisters），写方法的桩留给 7.5~7.9。
     public class ModbusTCP : TCPBase, IModbusRW
     {
         //默认的单元标识符：TCP 报文里叫"单元标识符"，作用和 RTU 的从站地址一样。
@@ -135,21 +135,108 @@ namespace xbd.ModbusLib
 
         #endregion 读取输入线圈
 
+        #region 读取保持型寄存器
+
         /// <summary>
-        /// 03 读保持型寄存器（4 区）——桩方法，7.4 填
+        /// 03 读保持型寄存器（出自 7.4）——不带从站地址的重载：用 SlaveId 属性里的默认值
         /// </summary>
-        public OperateResult<byte[]> ReadHoldingRegisters(ushort start, ushort length, byte slaveId = 1)
+        public OperateResult<byte[]> ReadHoldingRegisters(ushort start, ushort length)
         {
-            throw new NotImplementedException();
+            return ReadHoldingRegisters(start, length, SlaveId);
         }
 
         /// <summary>
-        /// 04 读输入寄存器（3 区）——桩方法，7.4 填
+        /// 03 读保持型寄存器（出自 7.4）——和 ReadCoils 同构，只改四处：功能码 / 字节数公式 ×2 / 返回类型 byte[] / 解析不截取
+        /// </summary>
+        public OperateResult<byte[]> ReadHoldingRegisters(ushort start, ushort length, byte slaveId = 1)
+        {
+            //第一步：拼接报文
+            //参数依次:起始地址/寄存器数量/从站地址/功能码
+            byte[] sendCommand = BuildReadMessageFrame(start, length, slaveId, FunctionCode.ReadHoldingRegisters);
+
+            //第二步：发送报文
+            //第三步：接收报文
+            var result = SendAndReceive(sendCommand);   //result = 发收管道的最终结果：IsSuccess 成没成 / Message 错误话 / Content 收到的应答字节
+
+            if (result.IsSuccess)
+            {
+                //第四步：验证报文
+                //参数依次:返回的报文/从站地址/是读报文/数据段字节数——寄存器每个占 2 字节，字节数 = length * 2（线圈的 ÷8 取整换成了 ×2）
+                var receive = CheckResponse(result.Content, slaveId, true, (ushort)(length * 2));   //receive = 验证结果：IsSuccess 过没过 / Message 失败原因（验证不带数据，没 Content）
+
+                if (receive.IsSuccess)
+                {
+                    //第五步：解析报文数据段
+                    //⚠️ 老师最终版这里传 true（按位拆）——寄存器本应传 false（原始字节直接交出）；
+                    //7.4 口述"现在的代码可能还有一些问题，测试的时候才能看出来"，工程跟最终版照抄，8.x 测试课验证修正
+                    byte[] data = AnalysisResponseMessage(result.Content, true).Content;   //data = 应答里的数据段字节
+
+                    //寄存器不用截取：读几个就是几对（每对 2 字节），整段直接交出去
+                    return OperateResult.CreateSuccessResult<byte[]>(data);
+                }
+                else
+                {
+                    //验证没过：把整个失败结果搬过去（重载会把错误码和错误信息一起带走）
+                    return OperateResult.CreateFailResult<byte[]>(receive);
+                }
+            }
+            else
+            {
+                //发送接收本身没成（比如"请求超时"）：只搬错误信息
+                return OperateResult.CreateFailResult<byte[]>(result.Message);
+            }
+        }
+
+        #endregion 读取保持型寄存器
+
+        #region 读取输入寄存器
+
+        /// <summary>
+        /// 04 读输入寄存器（出自 7.4）——不带从站地址的重载：用 SlaveId 属性里的默认值
+        /// </summary>
+        public OperateResult<byte[]> ReadInputRegisters(ushort start, ushort length)
+        {
+            return ReadInputRegisters(start, length, SlaveId);
+        }
+
+        /// <summary>
+        /// 04 读输入寄存器（出自 7.4）——和 ReadHoldingRegisters 逐行相同，唯一实质区别：功能码换成 FunctionCode.ReadInputRegisters
         /// </summary>
         public OperateResult<byte[]> ReadInputRegisters(ushort start, ushort length, byte slaveId = 1)
         {
-            throw new NotImplementedException();
+            //第一步：拼接报文
+            //参数依次:起始地址/寄存器数量/从站地址/功能码
+            byte[] sendCommand = BuildReadMessageFrame(start, length, slaveId, FunctionCode.ReadInputRegisters);
+
+            //第二步：发送报文
+            //第三步：接收报文
+            var result = SendAndReceive(sendCommand);   //result = 发收管道的最终结果：IsSuccess 成没成 / Message 错误话 / Content 收到的应答字节
+
+            if (result.IsSuccess)
+            {
+                //第四步：验证报文
+                //参数依次:返回的报文/从站地址/是读报文/数据段字节数
+                var receive = CheckResponse(result.Content, slaveId, true, (ushort)(length * 2));   //receive = 验证结果：IsSuccess 过没过 / Message 失败原因（验证不带数据，没 Content）
+
+                if (receive.IsSuccess)
+                {
+                    //第五步：解析报文数据段（⚠️ 同 ReadHoldingRegisters：跟老师最终版传 true，8.x 测试课验证修正）
+                    byte[] data = AnalysisResponseMessage(result.Content, true).Content;   //data = 应答里的数据段字节
+
+                    return OperateResult.CreateSuccessResult<byte[]>(data);
+                }
+                else
+                {
+                    return OperateResult.CreateFailResult<byte[]>(receive);
+                }
+            }
+            else
+            {
+                return OperateResult.CreateFailResult<byte[]>(result.Message);
+            }
         }
+
+        #endregion 读取输入寄存器
 
         /// <summary>
         /// 05 写单输出线圈——桩方法，7.5 填
