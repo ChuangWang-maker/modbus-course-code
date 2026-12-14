@@ -24,7 +24,7 @@ namespace xbd.ModbusLib
     //TCP 通信类：继承 TCPBase（白得 Connect/DisConnect/SendAndReceive），实现 IModbusRW（承诺写满 8 个方法）
     //和 ModbusRTU 的差别：这一章改用"封装式"写法——拼接、验证、解析各抽成一个 private 通用方法，
     //8 个功能码方法只负责"拼→发收→验→析"五步串联，重复代码比 RTU 版少一大截。
-    //7.3/7.4 填完了 4 个读方法（ReadCoils/ReadInputs/ReadHoldingRegisters/ReadInputRegisters），写方法的桩留给 7.5~7.9。
+    //7.3~7.5 填完 4 个读方法 + WriteSingleCoil（写方法的第一个），剩 3 个写桩留给 7.6~7.9。
     public class ModbusTCP : TCPBase, IModbusRW
     {
         //默认的单元标识符：TCP 报文里叫"单元标识符"，作用和 RTU 的从站地址一样。
@@ -239,11 +239,45 @@ namespace xbd.ModbusLib
         #endregion 读取输入寄存器
 
         /// <summary>
-        /// 05 写单输出线圈——桩方法，7.5 填
+        /// 05 写单个输出线圈（出自 7.5）——写方法的第一个：value=true 置位（FF 00）、false 复位（00 00）
         /// </summary>
         public OperateResult WriteSingleCoil(ushort start, bool value, byte slaveId = 1)
         {
-            throw new NotImplementedException();
+            //第一步：拼接报文
+            //参数依次:起始地址/写入值（bool 展开成暗号 FF 00 或 00 00）/从站地址/功能码；
+            //最后的 coilLength 不用填——它只对 0F 写多线圈有用
+            byte[] sendCommand = BuildWriteMessageFrame(start, value ? new byte[] { 0xFF, 0x00 } : new byte[] { 0x00, 0x00 }, slaveId, FunctionCode.WriteSingleCoil);   //sendCommand = 拼好的 12 字节请求报文
+
+            //第二步：发送报文
+            //第三步：接收报文
+            var result = SendAndReceive(sendCommand);   //result = 发收管道的最终结果：IsSuccess 成没成 / Message 错误话 / Content 收到的应答字节
+
+            if (result.IsSuccess)
+            {
+                //第四步：验证报文
+                //isRead 传 false：写应答没有数据段，固定 12 字节；bytelength 不用填（写时用不上）
+                var receive = CheckResponse(result.Content, slaveId, false);   //receive = 验证结果：IsSuccess 过没过 / Message 失败原因
+
+                if (receive.IsSuccess)
+                {
+                    //第五步：比较发送与返回报文——写应答是请求的原样回显，不走解析器；
+                    //逐字节全一致 = 从站确实执行了；有出入 = 报文在途中被动过或从站没执行
+                    bool compare = ByteArrayLib.GetByteArrayEquals(result.Content, sendCommand);   //compare = 发送和返回的字节集是否完全相同
+
+                    //三元运算符：compare 为 true 返回成功；否则失败，原因"发送与返回报文不一致"
+                    return compare ? OperateResult.CreateSuccessResult() : OperateResult.CreateFailResult("发送与返回报文不一致");
+                }
+                else
+                {
+                    //验证没过：返回类型是非泛型 OperateResult（写方法只报成没成），只搬错误信息
+                    return OperateResult.CreateFailResult(receive.Message);
+                }
+            }
+            else
+            {
+                //发送接收本身没成（比如"请求超时"）：只搬错误信息
+                return OperateResult.CreateFailResult(result.Message);
+            }
         }
 
         /// <summary>
@@ -331,6 +365,82 @@ namespace xbd.ModbusLib
 
             //数量
             sendCommand.Add(count);
+
+            //array 属性：把 ByteArray 里攒的字节转成数组交出去
+            return sendCommand.array;
+        }
+
+        /// <summary>
+        /// 拼装"写"报文（出自 7.5）——4 个写方法共用的拼接器，单写（05/06）和多写（0F/10）报文格式不同，各一个分支
+        /// </summary>
+        /// <param name="start">起始地址</param>
+        /// <param name="value">要写入的字节（05 = FF 00/00 00 暗号；06 = 2 字节值；0F/10 = 一串数据）</param>
+        /// <param name="slaveId">从站地址（报文里的单元标识符）</param>
+        /// <param name="functionCode">功能码——靠它区分走哪个分支</param>
+        /// <param name="coilLength">线圈数量，默认 0——只有 0F 写多线圈才要手填（字节数组算不出线圈个数）；其余情况留 0</param>
+        /// <returns>拼好的写请求报文</returns>
+        private byte[] BuildWriteMessageFrame(ushort start, byte[] value, byte slaveId, FunctionCode functionCode, ushort coilLength = 0)
+        {
+            //创建一个ByteArray对象
+            ByteArray sendCommand = new ByteArray();   //sendCommand = 拼帧的暂存，每 Add 一段追加一段，最后 .array 交出去
+
+            if (functionCode == FunctionCode.WriteSingleCoil || functionCode == FunctionCode.WriteSingleRegister)
+            {
+                //05/06 分支：单写报文固定 12 字节，长度字段固定 6
+
+                //事务处理标识符
+                sendCommand.Add(TransactionId);
+
+                //协议标识符
+                sendCommand.Add((ushort)0);
+
+                //长度
+                sendCommand.Add((ushort)6);
+
+                //站地址
+                sendCommand.Add(slaveId);
+
+                //功能码
+                sendCommand.Add((byte)functionCode);
+
+                //起始地址
+                sendCommand.Add(start);
+
+                //写入值——value 是字节数组，走 Add(byte[]) 重载，整段追加
+                sendCommand.Add(value);
+            }
+            else if (functionCode == FunctionCode.WriteMultipleCoils || functionCode == FunctionCode.WriteMultipleRegisters)
+            {
+                //0F/10 分支：多写报文比单写多了数量、字节计数、一串数据
+
+                //事务处理标识符
+                sendCommand.Add(TransactionId);
+
+                //协议标识符
+                sendCommand.Add((ushort)0);
+
+                //长度——单元标识符1 + 功能码1 + 起始2 + 数量2 + 字节计数1 + 数据N = 7 + N
+                sendCommand.Add((ushort)(7 + value.Length));
+
+                //站地址
+                sendCommand.Add(slaveId);
+
+                //功能码
+                sendCommand.Add((byte)functionCode);
+
+                //起始地址
+                sendCommand.Add(start);
+
+                //数量——coilLength 是 0（写寄存器不用手填）就自动算：寄存器个数 = 数据字节数 / 2；
+                //写多线圈必须手填线圈个数（从字节数组反推不出线圈数）
+                sendCommand.Add(coilLength == 0 ? (ushort)(value.Length / 2) : coilLength);
+
+                //字节计数——数据占几个字节；强转 byte 是因为它在报文里只占 1 个字节
+                sendCommand.Add((byte)value.Length);
+
+                //写入值
+                sendCommand.Add(value);
+            }
 
             //array 属性：把 ByteArray 里攒的字节转成数组交出去
             return sendCommand.array;
