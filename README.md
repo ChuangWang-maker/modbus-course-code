@@ -1,4 +1,4 @@
-# xbd.ModbusPro —— 跟课代码工程（信必达付老师 Modbus 课 · 第 3~4 章）
+﻿# xbd.ModbusPro —— 跟课代码工程（信必达付老师 Modbus 课 · 第 3~4 章）
 
 用 Visual Studio 2022 Community 双击 `xbd.ModbusPro.sln` 打开，对着每节笔记看代码。
 
@@ -153,6 +153,8 @@
   - 实测（考题 = 6.9 抓包，应答事务号跟请求走）：拼帧 `00-01-00-00-00-0D-01-10-00-00-00-03-06-00-64-00-C8-01-2C`（19 字节）与 6.9 实测请求一字节不差；null/空/奇数字节三种错参各回对应文案；应答预演改长度后与 6.9 应答逐字节相同（True），改 1 字节即 False；`CheckResponse` 收 6.9 应答通过。MSBuild 0 错误 0 警告。
 - ✅ 7.9 写入寄存器某个位方法编写（新增 `WriteRegisterBit`，非接口功能码）：从 ModbusRTU 原样复制（同接口、方法名参数一致、内部调用的读写在两边都存在，一行不用改）——读 03（`ReadHoldingRegisters(start,1)`）→ 改位（`ByteLib.SetbitValue`）→ 写 06（`WriteSingleRegister`）；address 格式 `"寄存器.位"`，三道入参文案（格式/数字/0-15 范围）；isLittleEndian 参数名与实际效果相反（RTU 时代已注明，默认 true = Modbus 标准位序）。**⚠️ 连锁坑（与 7.4 同源）**：TCP 版 03 读按老师最终版 isBit=true 交回 16 个位字节，`WriteSingleRegister` 校验必然拦"写入字节的长度必须是2"——8.x 测试课验证修正。第 7 章 9 个方法全部就位。详见笔记《7.9 写入寄存器某个位方法编写》。
   - 实测（确定性部分无网络依赖）：三道文案一字不差；例题位运算 `SetbitValue(34,3,true)=3C`、`SetbitValue(3C,3,false)=34`；连锁坑两头复现（isBit=true→16 字节 / 16 字节被 06 校验拦下）；无连接时读失败原样上抛不写。MSBuild 0 错误 0 警告。
+- ✅ 8.1 ModbusTCP软件UI界面设计（第 8 章开课，测试软件逐个方法验证第 7 章通信库）：整窗体复制 FrmModbusRTU → FrmModbusTCP（三件套 .cs/.Designer.cs/.resx + 类名改）——读写测试区原样保留，通信参数区串口五参数换成 txt_IP(127.0.0.1)/txt_COMPort(502, BorderStyle=FixedSingle)，大小端保留，按钮文字"建立连接/断开连接"+控件名 btn_Connect/btn_DisConnect（旧事件绑定删、空方法重绑，逻辑 8.2 填）；InitParam 删串口块；modbus 字段换 ModbusTCP；Program.cs 启动 FrmModbusTCP；StoreArea 枚举提到命名空间级两窗体共用；图标素材缺跳过。详见笔记《8.1 ModbusTCP软件UI界面设计》。
+  - 实测：MSBuild 0 错误；exe 启动窗体构造正常、进程稳定运行后结束。
 
 ## 与视频的五处不同（故意改的，代码逻辑没变）
 

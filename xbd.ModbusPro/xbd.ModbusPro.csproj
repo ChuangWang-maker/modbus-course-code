@@ -55,9 +55,18 @@
     <Compile Include="FrmModbusRTU.Designer.cs">
       <DependentUpon>FrmModbusRTU.cs</DependentUpon>
     </Compile>
+    <Compile Include="FrmModbusTCP.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="FrmModbusTCP.Designer.cs">
+      <DependentUpon>FrmModbusTCP.cs</DependentUpon>
+    </Compile>
     <Compile Include="Program.cs" />
     <EmbeddedResource Include="FrmModbusRTU.resx">
       <DependentUpon>FrmModbusRTU.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="FrmModbusTCP.resx">
+      <DependentUpon>FrmModbusTCP.cs</DependentUpon>
     </EmbeddedResource>
     <Compile Include="Properties\AssemblyInfo.cs" />
   </ItemGroup>

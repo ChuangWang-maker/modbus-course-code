@@ -122,15 +122,6 @@ namespace xbd.ModbusPro
             }
         }
 
-        // 存储区下拉框的四个选项，名字里的数字是存储区编号
-        public enum StoreArea
-        {
-            输出线圈0x,
-            输入线圈1x,
-            输入寄存器3x,
-            保持型寄存器4x
-        }
-
         /// <summary>
         /// 在列表最上面加一行日志：第 1 列是当前时间，第 2 列是日志内容
         /// </summary>
@@ -777,6 +768,15 @@ namespace xbd.ModbusPro
             dataFormat = (DataFormat)Enum.Parse(typeof(DataFormat), this.cmb_DataFormat.Text, true);
             return true;//上面的检查都过了，返回 true
         }
+    }
+
+    //存储区下拉框的四个选项，名字里的数字是存储区编号（放命名空间级：RTU/TCP 两个窗体共用这一份）
+    public enum StoreArea
+    {
+        输出线圈0x,
+        输入线圈1x,
+        输入寄存器3x,
+        保持型寄存器4x
     }
 }
 
