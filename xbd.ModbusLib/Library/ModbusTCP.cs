@@ -24,7 +24,7 @@ namespace xbd.ModbusLib
     //TCP 通信类：继承 TCPBase（白得 Connect/DisConnect/SendAndReceive），实现 IModbusRW（承诺写满 8 个方法）
     //和 ModbusRTU 的差别：这一章改用"封装式"写法——拼接、验证、解析各抽成一个 private 通用方法，
     //8 个功能码方法只负责"拼→发收→验→析"五步串联，重复代码比 RTU 版少一大截。
-    //7.3~7.5 填完 4 个读方法 + WriteSingleCoil（写方法的第一个），剩 3 个写桩留给 7.6~7.9。
+    //7.3~7.6 填完 4 个读方法 + 05/06 两个单写方法，剩 0F/10/写位 3 个桩留给 7.7~7.9。
     public class ModbusTCP : TCPBase, IModbusRW
     {
         //默认的单元标识符：TCP 报文里叫"单元标识符"，作用和 RTU 的从站地址一样。
@@ -281,11 +281,49 @@ namespace xbd.ModbusLib
         }
 
         /// <summary>
-        /// 06 写单寄存器——桩方法，7.6 填
+        /// 06 写单个寄存器（出自 7.6）——和 WriteSingleCoil 走同一个拼接分支、同一套五步，两处不同：value 直传不展开暗号 + 开头多一道参数校验
         /// </summary>
         public OperateResult WriteSingleRegister(ushort start, byte[] value, byte slaveId = 1)
         {
-            throw new NotImplementedException();
+            //参数校验：寄存器值 16 位，写多了写少了报文都不对——只认正好 2 个字节
+            if (value == null || value.Length != 2)
+            {
+                return OperateResult.CreateFailResult("写入字节的长度必须是2");
+            }
+
+            //第一步：拼接报文
+            //参数依次:起始地址/写入值（就是那 2 个字节，高位在前）/从站地址/功能码
+            byte[] sendCommand = BuildWriteMessageFrame(start, value, slaveId, FunctionCode.WriteSingleRegister);   //sendCommand = 拼好的 12 字节请求报文
+
+            //第二步：发送报文
+            //第三步：接收报文
+            var result = SendAndReceive(sendCommand);   //result = 发收管道的最终结果：IsSuccess 成没成 / Message 错误话 / Content 收到的应答字节
+
+            if (result.IsSuccess)
+            {
+                //第四步：验证报文
+                //isRead 传 false：写应答没有数据段，固定 12 字节（和 05 一样是原样回显）
+                var receive = CheckResponse(result.Content, slaveId, false);   //receive = 验证结果：IsSuccess 过没过 / Message 失败原因
+
+                if (receive.IsSuccess)
+                {
+                    //第五步：比较发送与返回报文——和 05 相同，回显逐字节一致才算成功
+                    bool compare = ByteArrayLib.GetByteArrayEquals(result.Content, sendCommand);   //compare = 发送和返回的字节集是否完全相同
+
+                    //三元运算符：compare 为 true 返回成功；否则失败，原因"发送与返回报文不一致"
+                    return compare ? OperateResult.CreateSuccessResult() : OperateResult.CreateFailResult("发送与返回报文不一致");
+                }
+                else
+                {
+                    //验证没过：返回类型是非泛型 OperateResult（写方法只报成没成），只搬错误信息
+                    return OperateResult.CreateFailResult(receive.Message);
+                }
+            }
+            else
+            {
+                //发送接收本身没成（比如"请求超时"）：只搬错误信息
+                return OperateResult.CreateFailResult(result.Message);
+            }
         }
 
         /// <summary>
