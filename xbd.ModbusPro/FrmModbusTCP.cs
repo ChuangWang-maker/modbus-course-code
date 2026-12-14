@@ -61,13 +61,33 @@ namespace xbd.ModbusPro
         // 点“建立连接”按钮时执行
         private void btn_Connect_Click(object sender, EventArgs e)
         {
-            //连接服务器的逻辑在 8.2（通信参数初始化及连接断开）里填
+            //已经连上了就不重复连
+            if (isConnected)
+            {
+                AddLog(1, "ModbusTCP已经建立连接");//1 用警告图标
+                return;//后面的代码不执行
+            }
+
+            //按界面上填的 IP 和端口号连接服务器：端口号框里是文字，要转成 int
+            var result = modbus.Connect(this.txt_IP.Text.Trim(), Convert.ToInt32(this.txt_Port.Text.Trim()));   //result：IsSuccess 是成没成，Message 是失败原因
+
+            if (result.IsSuccess)//连接成功
+            {
+                isConnected = true;//记下现在是连着的
+                AddLog(0, "ModbusTCP连接成功");//0 用信息图标
+            }
+            else//连接没成，result.Message 是失败原因（一般是 IP 或端口号不对）
+            {
+                AddLog(1, "ModbusTCP连接失败：" + result.Message);//1 用警告图标
+            }
         }
 
         // 点“断开连接”按钮时执行
         private void btn_DisConnect_Click(object sender, EventArgs e)
         {
-            //断开连接的逻辑在 8.2 里填
+            modbus.DisConnect();//断开 TCP 连接
+            isConnected = false;//记下现在是断开的
+            AddLog(0, "ModbusTCP断开连接成功");//0 用信息图标
         }
 
         /// <summary>

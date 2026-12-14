@@ -1,4 +1,4 @@
-﻿# xbd.ModbusPro —— 跟课代码工程（信必达付老师 Modbus 课 · 第 3~4 章）
+# xbd.ModbusPro —— 跟课代码工程（信必达付老师 Modbus 课 · 第 3~4 章）
 
 用 Visual Studio 2022 Community 双击 `xbd.ModbusPro.sln` 打开，对着每节笔记看代码。
 
@@ -155,6 +155,8 @@
   - 实测（确定性部分无网络依赖）：三道文案一字不差；例题位运算 `SetbitValue(34,3,true)=3C`、`SetbitValue(3C,3,false)=34`；连锁坑两头复现（isBit=true→16 字节 / 16 字节被 06 校验拦下）；无连接时读失败原样上抛不写。MSBuild 0 错误 0 警告。
 - ✅ 8.1 ModbusTCP软件UI界面设计（第 8 章开课，测试软件逐个方法验证第 7 章通信库）：整窗体复制 FrmModbusRTU → FrmModbusTCP（三件套 .cs/.Designer.cs/.resx + 类名改）——读写测试区原样保留，通信参数区串口五参数换成 txt_IP(127.0.0.1)/txt_COMPort(502, BorderStyle=FixedSingle)，大小端保留，按钮文字"建立连接/断开连接"+控件名 btn_Connect/btn_DisConnect（旧事件绑定删、空方法重绑，逻辑 8.2 填）；InitParam 删串口块；modbus 字段换 ModbusTCP；Program.cs 启动 FrmModbusTCP；StoreArea 枚举提到命名空间级两窗体共用；图标素材缺跳过。详见笔记《8.1 ModbusTCP软件UI界面设计》。
   - 实测：MSBuild 0 错误；exe 启动窗体构造正常、进程稳定运行后结束。
+- ✅ 8.2 通信参数初始化及连接断开：btn_Connect_Click（isConnected 防重复连 → `modbus.Connect(txt_IP.Text.Trim(), Convert.ToInt32(txt_Port.Text.Trim()))` → 成功置 isConnected=true 记"ModbusTCP连接成功"，失败上"ModbusTCP连接失败：+result.Message"）；btn_DisConnect_Click（`modbus.DisConnect()` + isConnected=false + "ModbusTCP断开连接成功"）；三条日志文案（已经建立连接/连接成功+失败带原因/断开连接成功）。端口号框是文字要 Convert.ToInt32；isConnected 是后续读写按钮的总开关（CommonVerify 第一条）。502 连不上先查端口占用（组态软件占 502 的坑，视频里改 503 测试；工程默认保留 502）。详见笔记《8.2 通信参数初始化及连接断开》。
+  - 实测（回显服务器 1503，反射直调按钮方法）：连接 True+连接成功；重复连接→"已经建立连接"；断开 False+断开连接成功；连 1599 无人听→"连接失败：连接超时"且不上位。MSBuild 0 错误。8.1 遗留修正：端口框控件名 txt_COMPort → **txt_Port**（8.2 帧原分辨率实锤老师命名），标签"波特率"→"端口号"，窗体标题→"基于ModbusTCP开发通信测试平台"。
 
 ## 与视频的五处不同（故意改的，代码逻辑没变）
 

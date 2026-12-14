@@ -34,7 +34,7 @@
             this.label1 = new System.Windows.Forms.Label();
             this.label2 = new System.Windows.Forms.Label();
             this.txt_IP = new System.Windows.Forms.TextBox();
-            this.txt_COMPort = new System.Windows.Forms.TextBox();
+            this.txt_Port = new System.Windows.Forms.TextBox();
             this.label6 = new System.Windows.Forms.Label();
             this.cmb_DataFormat = new System.Windows.Forms.ComboBox();
             this.btn_Connect = new System.Windows.Forms.Button();
@@ -66,7 +66,7 @@
             this.groupBox1.Controls.Add(this.label1);
             this.groupBox1.Controls.Add(this.label2);
             this.groupBox1.Controls.Add(this.txt_IP);
-            this.groupBox1.Controls.Add(this.txt_COMPort);
+            this.groupBox1.Controls.Add(this.txt_Port);
             this.groupBox1.Controls.Add(this.label6);
             this.groupBox1.Controls.Add(this.cmb_DataFormat);
             this.groupBox1.Controls.Add(this.btn_Connect);
@@ -105,14 +105,14 @@
             this.txt_IP.TabIndex = 1;
             this.txt_IP.Text = "127.0.0.1";
             // 
-            // txt_COMPort
+            // txt_Port
             // 
-            this.txt_COMPort.BorderStyle = System.Windows.Forms.BorderStyle.FixedSingle;
-            this.txt_COMPort.Location = new System.Drawing.Point(259, 38);
-            this.txt_COMPort.Name = "txt_COMPort";
-            this.txt_COMPort.Size = new System.Drawing.Size(82, 26);
-            this.txt_COMPort.TabIndex = 3;
-            this.txt_COMPort.Text = "502";
+            this.txt_Port.BorderStyle = System.Windows.Forms.BorderStyle.FixedSingle;
+            this.txt_Port.Location = new System.Drawing.Point(259, 38);
+            this.txt_Port.Name = "txt_Port";
+            this.txt_Port.Size = new System.Drawing.Size(82, 26);
+            this.txt_Port.TabIndex = 3;
+            this.txt_Port.Text = "502";
             // 
             // label6
             // 
@@ -353,7 +353,7 @@
         private System.Windows.Forms.Label label1;
         private System.Windows.Forms.Label label2;
         private System.Windows.Forms.TextBox txt_IP;
-        private System.Windows.Forms.TextBox txt_COMPort;
+        private System.Windows.Forms.TextBox txt_Port;
         private System.Windows.Forms.Label label6;
         private System.Windows.Forms.ComboBox cmb_DataFormat;
         private System.Windows.Forms.Button btn_Connect;
