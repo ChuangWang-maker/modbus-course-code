@@ -167,9 +167,9 @@ namespace xbd.ModbusLib
                 if (receive.IsSuccess)
                 {
                     //第五步：解析报文数据段
-                    //⚠️ 老师最终版这里传 true（按位拆）——寄存器本应传 false（原始字节直接交出）；
-                    //7.4 口述"现在的代码可能还有一些问题，测试的时候才能看出来"，工程跟最终版照抄，8.x 测试课验证修正
-                    byte[] data = AnalysisResponseMessage(result.Content, true).Content;   //data = 应答里的数据段字节
+                    //8.4 实测修正：这里必须传 false（交原始字节）——7.4 时的 true 会把 2 个寄存器字节按位拆成 16 个"每位一个字节"，
+                    //上层拿到的值全是错的；老师也是在 8.4 测试时发现值不对，断点看到 byte[16] 后改成的 false
+                    byte[] data = AnalysisResponseMessage(result.Content, false).Content;   //data = 应答里的数据段原始字节（2 字节一个寄存器）
 
                     //寄存器不用截取：读几个就是几对（每对 2 字节），整段直接交出去
                     return OperateResult.CreateSuccessResult<byte[]>(data);
@@ -220,8 +220,8 @@ namespace xbd.ModbusLib
 
                 if (receive.IsSuccess)
                 {
-                    //第五步：解析报文数据段（⚠️ 同 ReadHoldingRegisters：跟老师最终版传 true，8.x 测试课验证修正）
-                    byte[] data = AnalysisResponseMessage(result.Content, true).Content;   //data = 应答里的数据段字节
+                    //第五步：解析报文数据段（8.4 实测修正：传 false 交原始字节，同 ReadHoldingRegisters）
+                    byte[] data = AnalysisResponseMessage(result.Content, false).Content;   //data = 应答里的数据段原始字节（2 字节一个寄存器）
 
                     return OperateResult.CreateSuccessResult<byte[]>(data);
                 }
@@ -505,11 +505,9 @@ namespace xbd.ModbusLib
         //     00 01 00 00 00 06 01 06 00 05 12 3C（12 字节），从站原样返回这一条，方法返回成功。
         //     寄存器 5 的值从 12 34（4660）变成 12 3C（4676）。
         // =====================================================================================
-        // ⚠️ 跟最终版的连锁坑（和 7.4 的 ⚠️ 同源，8.x 测试课验证修正）：
-        //   本方法指望 ReadHoldingRegisters 交回原始 2 字节（12 34），RTU 版确实是——但 TCP 版的 03 读按老师最终版
-        //   传了 isBit=true（按位拆），1 个寄存器会交回 16 个"每位一个字节"。于是 wData 是 16 字节，最后
-        //   WriteSingleRegister 的参数校验（长度必须是 2）必然拦下"写入字节的长度必须是2"。在 8.x 修正 7.4 的
-        //   isBit 之前，这个方法在 TCP 类里到不了写那一步。
+        // 连锁坑已解除（8.4）：TCP 版 03 读曾按位拆（isBit=true）交回 16 个"每位一个字节"，本方法到不了写那一步；
+        //   8.4 里老师实测发现值不对，断点看到 byte[16] 后把 03/04 读的 isBit 改成 false——现在本方法拿到的是
+        //   原始 2 字节（12 34），读改写整条链能走通（test_84 实测过全链）。
         /// <param name="address">寄存器号和位序号，如 "5.3"：5 是寄存器号（读报文里的 00 05），3 是位序号（0~15）</param>
         /// <param name="value">这一位写成 1（true）还是 0（false），上例的 true 把 34 变成了 3C</param>
         /// <param name="isLittleEndian">true（默认）：位序号 0~7 在第 2 个字节（上例改的是 34），8~15 在第 1 个字节，Modbus 标准用这种；false：相反，0~7 在第 1 个字节。参数名的意思和实际效果是反的，拿不准就用默认的 true</param>
